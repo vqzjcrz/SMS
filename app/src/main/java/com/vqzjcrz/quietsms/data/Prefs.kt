@@ -41,6 +41,10 @@ class Prefs(context: Context) {
         get() = set("pinned")
         set(v) = sp.edit().putStringSet("pinned", v).apply()
 
+    var favorites: Set<String>
+        get() = set("favorites")
+        set(v) = sp.edit().putStringSet("favorites", v).apply()
+
     var muted: Set<String>
         get() = set("muted")
         set(v) = sp.edit().putStringSet("muted", v).apply()

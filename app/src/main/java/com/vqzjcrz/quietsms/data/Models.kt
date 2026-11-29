@@ -16,6 +16,7 @@ data class Conversation(
     val messageCount: Int,
     val pinned: Boolean,
     val muted: Boolean,
+    val favorite: Boolean = false,
 ) {
     val isGroup: Boolean get() = participants.size > 1
     val wasSplit: Boolean get() = threadIds.size > 1

@@ -57,6 +57,7 @@ object SmsStore {
         val threads = threads(context)
         val pinned = prefs.pinned
         val muted = prefs.muted
+        val favorites = prefs.favorites
         val unreadByThread = unreadCounts(context)
 
         val threadMembers = HashMap<Long, List<String>>()
@@ -90,6 +91,7 @@ object SmsStore {
                 messageCount = rows.sumOf { it.count },
                 pinned = key in pinned,
                 muted = key in muted,
+                favorite = key in favorites,
             )
         }.sortedWith(compareByDescending<Conversation> { it.pinned }.thenByDescending { it.date })
 

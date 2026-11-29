@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -201,6 +202,11 @@ fun ThreadScreen(vm: AppViewModel, screen: Screen.Thread, snackbar: SnackbarHost
                             DropdownMenuItem(
                                 text = { Text(if (conv?.c?.pinned == true) "Unpin" else "Pin") }, leadingIcon = { Icon(Icons.Filled.PushPin, null) },
                                 onClick = { menu = false; vm.togglePin(key) },
+                            )
+                            if (conv != null && !conv.automated) DropdownMenuItem(
+                                text = { Text(if (conv.c.favorite) "Remove from favorites" else "Add to favorites") },
+                                leadingIcon = { Icon(Icons.Filled.Star, null) },
+                                onClick = { menu = false; vm.toggleFavorite(key) },
                             )
                             DropdownMenuItem(
                                 text = { Text(if (conv?.c?.muted == true) "Unmute" else "Mute notifications") }, leadingIcon = { Icon(Icons.Filled.NotificationsOff, null) },

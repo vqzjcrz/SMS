@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GppGood
@@ -73,12 +75,13 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
     var query by remember { mutableStateOf("") }
     var tab by rememberSaveable { mutableStateOf(0) } // 0 = People, 1 = Alerts
     var confirmDelete by remember { mutableStateOf<ConversationUi?>(null) }
-    val people = vm.conversations.filterNot { it.automated }
-        .sortedWith(
-            compareByDescending<ConversationUi> { it.c.pinned }
-                .thenByDescending { it.hasContact || it.c.isGroup }
-                .thenByDescending { it.c.date },
-        )
+    // People: pinned, then favorites, then contacts and groups, then everyone else.
+    val peopleAll = vm.conversations.filterNot { it.automated }
+    val pinned = peopleAll.filter { it.c.pinned }.sortedByDescending { it.c.date }
+    val favorites = peopleAll.filter { it.c.favorite && !it.c.pinned }.sortedByDescending { it.c.date }
+    val others = peopleAll.filter { !it.c.pinned && !it.c.favorite }
+        .sortedWith(compareByDescending<ConversationUi> { it.hasContact || it.c.isGroup }.thenByDescending { it.c.date })
+    val people = pinned + favorites + others
     val alerts = vm.conversations.filter { it.automated }
         .sortedWith(compareByDescending<ConversationUi> { it.c.pinned }.thenByDescending { it.c.date })
     val peopleUnread = people.count { it.c.unread }
@@ -181,16 +184,17 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                         )
                     }
                 }
-                items(list, key = { it.c.key }) { conv ->
-                    ConversationRow(
-                        conv,
-                        onCopyCode = { vm.copyCode(it) },
-                        onClick = { vm.push(Screen.Thread(conv.c.key, conv.c.participants)) },
-                        onPin = { vm.togglePin(conv.c.key) },
-                        onMute = { vm.toggleMute(conv.c.key) },
-                        onRead = { vm.markRead(conv.c) },
-                        onDelete = { confirmDelete = conv },
-                    )
+                val sectioned = query.isBlank() && tab == 0 && (pinned.isNotEmpty() || favorites.isNotEmpty())
+                val sections = if (sectioned) {
+                    listOf("Pinned" to pinned, "Favorites" to favorites, "Conversations" to others).filter { it.second.isNotEmpty() }
+                } else {
+                    listOf("" to list)
+                }
+                sections.forEach { (header, convs) ->
+                    if (header.isNotEmpty()) {
+                        item("header-$header") { SectionLabel(header) }
+                    }
+                    items(convs, key = { it.c.key }) { conv -> ConversationItem(vm, conv) { confirmDelete = conv } }
                 }
             }
             vm.busy?.let { BusyOverlay(it) }
@@ -206,6 +210,20 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
         )
     }
+}
+
+@Composable
+private fun ConversationItem(vm: AppViewModel, conv: ConversationUi, onDelete: () -> Unit) {
+    ConversationRow(
+        conv,
+        onCopyCode = { vm.copyCode(it) },
+        onClick = { vm.push(Screen.Thread(conv.c.key, conv.c.participants)) },
+        onPin = { vm.togglePin(conv.c.key) },
+        onFavorite = if (conv.automated) null else ({ vm.toggleFavorite(conv.c.key) }),
+        onMute = { vm.toggleMute(conv.c.key) },
+        onRead = { vm.markRead(conv.c) },
+        onDelete = onDelete,
+    )
 }
 
 /** One quiet line about spam protection, only when there's something to say. */
@@ -241,6 +259,7 @@ private fun ConversationRow(
     onCopyCode: (String) -> Unit,
     onClick: () -> Unit,
     onPin: () -> Unit,
+    onFavorite: (() -> Unit)?,
     onMute: () -> Unit,
     onRead: () -> Unit,
     onDelete: () -> Unit,
@@ -266,6 +285,7 @@ private fun ConversationRow(
                     )
                     if (c.muted) Icon(Icons.Filled.NotificationsOff, contentDescription = "Muted", tint = p.sub, modifier = Modifier.padding(start = 8.dp).size(16.dp))
                     if (c.pinned) Icon(Icons.Filled.PushPin, contentDescription = "Pinned", tint = p.sub, modifier = Modifier.padding(start = 8.dp).size(16.dp))
+                    else if (c.favorite) Icon(Icons.Filled.Star, contentDescription = "Favorite", tint = p.sub, modifier = Modifier.padding(start = 8.dp).size(16.dp))
                     Text(
                         formatListTime(ctx, c.date),
                         style = if (c.unread) Ty.caption.copy(fontWeight = FontWeight.SemiBold) else Ty.caption,
@@ -303,6 +323,11 @@ private fun ConversationRow(
                 text = { Text(if (c.pinned) "Unpin" else "Pin") },
                 leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
                 onClick = { menu = false; onPin() },
+            )
+            if (onFavorite != null) DropdownMenuItem(
+                text = { Text(if (c.favorite) "Remove from favorites" else "Add to favorites") },
+                leadingIcon = { Icon(if (c.favorite) Icons.Outlined.StarBorder else Icons.Filled.Star, contentDescription = null) },
+                onClick = { menu = false; onFavorite() },
             )
             DropdownMenuItem(
                 text = { Text(if (c.muted) "Unmute" else "Mute") },

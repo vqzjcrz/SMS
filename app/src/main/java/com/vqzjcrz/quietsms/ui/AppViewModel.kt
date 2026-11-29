@@ -292,6 +292,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    fun toggleFavorite(key: String) {
+        prefs.favorites = if (key in prefs.favorites) prefs.favorites - key else prefs.favorites + key
+        refresh()
+    }
+
     fun toggleMute(key: String) {
         prefs.muted = if (key in prefs.muted) prefs.muted - key else prefs.muted + key
         refresh()
