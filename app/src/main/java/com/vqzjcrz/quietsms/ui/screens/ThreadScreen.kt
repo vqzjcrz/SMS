@@ -40,10 +40,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -110,14 +110,21 @@ import com.vqzjcrz.quietsms.data.MsgStatus
 import com.vqzjcrz.quietsms.ui.AppViewModel
 import com.vqzjcrz.quietsms.ui.Screen
 import com.vqzjcrz.quietsms.ui.theme.LocalPalette
-import com.vqzjcrz.quietsms.ui.theme.Manrope
+import com.vqzjcrz.quietsms.ui.theme.Ty
 import kotlinx.coroutines.delay
 import java.io.File
 
 private sealed interface Row2 {
     val id: String
     data class Day(val ms: Long) : Row2 { override val id = "day$ms" }
-    data class Bubble(val m: Message, val senderLabel: String?, val showAvatar: Boolean, val showStatus: Boolean) : Row2 { override val id = m.uid }
+    data class Bubble(
+        val m: Message,
+        val senderLabel: String?,
+        val showAvatar: Boolean,
+        val showStatus: Boolean,
+        val startsRun: Boolean,
+        val endsRun: Boolean,
+    ) : Row2 { override val id = m.uid }
 }
 
 @Composable
@@ -158,34 +165,34 @@ fun ThreadScreen(vm: AppViewModel, screen: Screen.Thread, snackbar: SnackbarHost
         topBar = {
             Column(Modifier.background(p.bg).statusBarsPadding()) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 10.dp),
+                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", { vm.pop() }, filled = false)
-                    Spacer(Modifier.width(4.dp))
+                    RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", { vm.pop() }, tint = p.text)
                     Row(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(enabled = isGroup, role = Role.Button) { showPeople = true },
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(enabled = isGroup, role = Role.Button) { showPeople = true }
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(title, key, conv?.photo, isGroup, size = 42.dp)
-                        Spacer(Modifier.width(10.dp))
+                        Avatar(title, key, conv?.photo, isGroup, size = 40.dp)
+                        Spacer(Modifier.width(12.dp))
                         Column {
-                            Text(title, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(title, style = Ty.headline, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val sub = when {
-                                isGroup -> "${participants.size} people · group MMS"
+                                isGroup -> participants.joinToString(", ") { vm.firstName(it) }
                                 Contacts.lookup(ctx, participants.first()) != null -> vm.norm.display(participants.first())
                                 else -> null
                             }
-                            if (sub != null) Text(sub, color = p.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (sub != null) Text(sub, style = Ty.caption, color = p.sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     if (!isGroup && Addresses.isPhoneLike(participants.first()) && !Addresses.isShortCode(participants.first())) {
-                        RoundButton(Icons.Filled.Call, "Call", {
+                        RoundButton(Icons.Outlined.Call, "Call", {
                             ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + participants.first())))
-                        }, filled = false)
+                        })
                     }
                     Box {
-                        RoundButton(Icons.Filled.MoreVert, "More options", { menu = true }, filled = false)
+                        RoundButton(Icons.Filled.MoreVert, "More options", { menu = true })
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             if (isGroup) DropdownMenuItem(
                                 text = { Text("People") }, leadingIcon = { Icon(Icons.Filled.Group, null) },
@@ -210,7 +217,7 @@ fun ThreadScreen(vm: AppViewModel, screen: Screen.Thread, snackbar: SnackbarHost
                         }
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(p.surface2))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
             }
         },
         bottomBar = {
@@ -244,11 +251,11 @@ fun ThreadScreen(vm: AppViewModel, screen: Screen.Thread, snackbar: SnackbarHost
         LaunchedEffect(rows.size) { if (rows.isNotEmpty()) listState.animateScrollToItem(0) }
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (!vm.threadLoaded && conv != null) {
-                CircularProgressIndicator(Modifier.align(Alignment.Center), color = p.accent)
+                CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = p.accent, strokeWidth = 2.5.dp)
             } else if (rows.isEmpty()) {
                 Text(
                     if (isGroup) "Start a group MMS with ${participants.size} people" else "No messages yet",
-                    color = p.sub, fontSize = 15.sp, textAlign = TextAlign.Center,
+                    style = Ty.bodySmall, color = p.sub, textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.Center).padding(32.dp),
                 )
             }
@@ -256,14 +263,14 @@ fun ThreadScreen(vm: AppViewModel, screen: Screen.Thread, snackbar: SnackbarHost
                 state = listState,
                 reverseLayout = true,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 items(rows.asReversed(), key = { it.id }) { row ->
                     when (row) {
                         is Row2.Day -> Text(
-                            formatDay(ctx, row.ms),
-                            color = p.sub, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            formatDay(ctx, row.ms) + " · " + formatTime(ctx, row.ms),
+                            style = Ty.caption, color = p.sub, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp),
                         )
                         is Row2.Bubble -> MessageBubble(
                             vm = vm,
@@ -271,6 +278,8 @@ fun ThreadScreen(vm: AppViewModel, screen: Screen.Thread, snackbar: SnackbarHost
                             group = isGroup,
                             senderLabel = row.senderLabel,
                             showAvatar = row.showAvatar,
+                            startsRun = row.startsRun,
+                            endsRun = row.endsRun,
                             showStatus = row.showStatus,
                             onOpen = { a -> if (a.isImage) viewer = a else openAttachment(ctx, a) },
                             onRetry = { vm.retry(row.m, participants) },
@@ -313,8 +322,8 @@ fun ThreadScreen(vm: AppViewModel, screen: Screen.Thread, snackbar: SnackbarHost
                             Avatar(c?.name ?: n, n, c?.photoUri, false, 40.dp)
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(c?.name ?: vm.norm.display(n), color = p.text, fontWeight = FontWeight.Bold)
-                                if (c != null) Text(vm.norm.display(n), color = p.sub, fontSize = 13.sp)
+                                Text(c?.name ?: vm.norm.display(n), style = Ty.item, color = p.text)
+                                if (c != null) Text(vm.norm.display(n), style = Ty.bodySmall, color = p.sub)
                             }
                         }
                     }
@@ -349,17 +358,20 @@ private fun buildRows(vm: AppViewModel, messages: List<Message>, isGroup: Boolea
     val out = ArrayList<Row2>()
     val lastOutgoing = messages.lastOrNull { it.outgoing }
     val names = HashMap<String, String>()
+    fun sameRun(a: Message?, b: Message?): Boolean =
+        a != null && b != null && a.outgoing == b.outgoing && (a.outgoing || a.sender == b.sender) &&
+            sameDay(a.date, b.date) && kotlin.math.abs(b.date - a.date) < 10 * 60_000
     messages.forEachIndexed { i, m ->
         val prev = messages.getOrNull(i - 1)
         val next = messages.getOrNull(i + 1)
         if (prev == null || !sameDay(prev.date, m.date)) out += Row2.Day(m.date)
-        val startsRun = prev == null || prev.outgoing || prev.sender != m.sender || !sameDay(prev.date, m.date)
-        val endsRun = next == null || next.outgoing || next.sender != m.sender || !sameDay(next.date, m.date)
+        val startsRun = !sameRun(prev, m)
+        val endsRun = !sameRun(m, next)
         val label = if (isGroup && !m.outgoing && m.sender != null && startsRun) {
             names.getOrPut(m.sender) { vm.titleFor(listOf(m.sender)) }
         } else null
         val showStatus = m == lastOutgoing || m.status == MsgStatus.FAILED || m.status == MsgStatus.SENDING
-        out += Row2.Bubble(m, label, isGroup && !m.outgoing && endsRun, showStatus)
+        out += Row2.Bubble(m, label, isGroup && !m.outgoing && endsRun, showStatus, startsRun, endsRun)
     }
     return out
 }
@@ -373,6 +385,8 @@ private fun MessageBubble(
     senderLabel: String?,
     showAvatar: Boolean,
     showStatus: Boolean,
+    startsRun: Boolean,
+    endsRun: Boolean,
     onOpen: (Attachment) -> Unit,
     onRetry: () -> Unit,
     onDownload: () -> Unit,
@@ -384,36 +398,40 @@ private fun MessageBubble(
     val out = m.outgoing
     val bubbleColor = if (out) p.accent else p.inBubble
     val textColor = if (out) p.onAccent else p.text
-    val shape = RoundedCornerShape(
-        topStart = 20.dp, topEnd = 20.dp,
-        bottomStart = if (out) 20.dp else 6.dp, bottomEnd = if (out) 6.dp else 20.dp,
-    )
-    val avatarGutter = if (group && !out) 38.dp else 0.dp
+    // Round outer corners; tighter corners where bubbles of one run touch.
+    val big = 18.dp
+    val small = 6.dp
+    val shape = if (out) {
+        RoundedCornerShape(topStart = big, topEnd = if (startsRun) big else small, bottomEnd = if (endsRun) big else small, bottomStart = big)
+    } else {
+        RoundedCornerShape(topStart = if (startsRun) big else small, topEnd = big, bottomEnd = big, bottomStart = if (endsRun) big else small)
+    }
+    val avatarGutter = if (group && !out) 36.dp else 0.dp
 
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(top = if (startsRun) 12.dp else 2.dp),
         horizontalAlignment = if (out) Alignment.End else Alignment.Start,
     ) {
         if (senderLabel != null) {
             Text(
-                senderLabel, color = p.accentText, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = avatarGutter + 4.dp, top = 8.dp, bottom = 2.dp),
+                senderLabel, style = Ty.caption, color = p.sub,
+                modifier = Modifier.padding(start = avatarGutter + 12.dp, bottom = 4.dp),
             )
         }
         Row(verticalAlignment = Alignment.Bottom) {
             if (group && !out) {
                 if (showAvatar && m.sender != null) {
                     val c = remember(m.sender) { Contacts.lookup(ctx, m.sender) }
-                    Avatar(c?.name ?: m.sender, m.sender, c?.photoUri, false, 30.dp)
+                    Avatar(c?.name ?: m.sender, m.sender, c?.photoUri, false, 28.dp)
                 } else {
-                    Spacer(Modifier.width(30.dp))
+                    Spacer(Modifier.width(28.dp))
                 }
                 Spacer(Modifier.width(8.dp))
             }
             Box {
                 Column(
                     horizontalAlignment = if (out) Alignment.End else Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.widthIn(max = 280.dp).combinedClickable(
                         onClick = { if (m.status == MsgStatus.FAILED) onRetry() },
                         onLongClick = { menu = true },
@@ -426,7 +444,7 @@ private fun MessageBubble(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f, fill = false)) {
-                                    Text("Multimedia message", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    Text("Multimedia message", style = Ty.body.copy(fontWeight = FontWeight.Medium), color = textColor)
                                     val sizeLabel = if (m.sizeBytes > 0) " · ${m.sizeBytes / 1024} KB" else ""
                                     Text(
                                         when (m.status) {
@@ -434,7 +452,7 @@ private fun MessageBubble(
                                             MsgStatus.DOWNLOAD_FAILED -> "Download failed$sizeLabel"
                                             else -> "Not downloaded$sizeLabel"
                                         },
-                                        color = textColor, fontSize = 13.sp,
+                                        style = Ty.caption, color = textColor,
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
@@ -472,15 +490,15 @@ private fun MessageBubble(
                                                 a.mime.contains("vcard") -> "Contact card"
                                                 else -> "Attachment"
                                             },
-                                            color = textColor, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            style = Ty.body, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }
                             }
                             if (m.text.isNotBlank() || m.subject != null) {
-                                Column(Modifier.clip(shape).background(bubbleColor).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                    m.subject?.let { Text(it, color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
-                                    if (m.text.isNotBlank()) Text(linkify(m.text, textColor), color = textColor, fontSize = 15.sp, lineHeight = 21.sp)
+                                Column(Modifier.clip(shape).background(bubbleColor).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    m.subject?.let { Text(it, style = Ty.body.copy(fontWeight = FontWeight.SemiBold), color = textColor) }
+                                    if (m.text.isNotBlank()) Text(linkify(m.text, textColor), style = Ty.body, color = textColor)
                                 }
                             }
                         }
@@ -521,14 +539,14 @@ private fun MessageBubble(
                 MsgStatus.SENT -> "Sent"
                 else -> null
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = avatarGutter + 4.dp, end = 4.dp, top = 4.dp)) {
                 if (m.status == MsgStatus.FAILED) {
                     Icon(Icons.Filled.ErrorOutline, null, tint = p.warnText, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(
-                    listOfNotNull(formatTime(ctx, m.date), status).joinToString(" · "),
-                    color = if (m.status == MsgStatus.FAILED) p.warnText else p.sub, fontSize = 12.sp,
+                    listOfNotNull(status, formatTime(ctx, m.date)).joinToString(" · "),
+                    style = Ty.caption, color = if (m.status == MsgStatus.FAILED) p.warnText else p.sub,
                 )
                 if (m.status == MsgStatus.DELIVERED) {
                     Spacer(Modifier.width(4.dp))
@@ -604,8 +622,7 @@ private fun Composer(
 ) {
     val p = LocalPalette.current
     var attachMenu by remember { mutableStateOf(false) }
-    Column(Modifier.background(p.surface).navigationBarsPadding().imePadding()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(p.surface2))
+    Column(Modifier.background(p.bg).navigationBarsPadding().imePadding()) {
         if (attachments.isNotEmpty()) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -615,7 +632,7 @@ private fun Composer(
                     Box(Modifier.size(76.dp)) {
                         val bmp = rememberBitmap(uri, 256)
                         Box(
-                            Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(p.surface2),
+                            Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(p.surface2),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (bmp != null) Image(bmp, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -632,25 +649,25 @@ private fun Composer(
                 }
             }
         }
-        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
             Box {
-                RoundButton(Icons.Filled.Add, "Attach photo or file", { attachMenu = true }, size = 46.dp)
+                RoundButton(Icons.Outlined.AddCircleOutline, "Attach photo or file", { attachMenu = true })
                 DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
                     DropdownMenuItem(text = { Text("Photos & videos") }, leadingIcon = { Icon(Icons.Filled.Image, null) }, onClick = { attachMenu = false; onAttachMedia() })
                     DropdownMenuItem(text = { Text("File") }, leadingIcon = { Icon(Icons.Filled.Description, null) }, onClick = { attachMenu = false; onAttachFile() })
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(4.dp))
             Box(
-                Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(p.surface2).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(p.surface2).padding(horizontal = 16.dp, vertical = 13.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (text.isEmpty()) Text(if (mms) "Group MMS" else "Text message", color = p.sub, fontSize = 15.sp)
+                if (text.isEmpty()) Text(if (mms) "Group message" else "Message", style = Ty.body, color = p.sub)
                 BasicTextField(
                     value = text,
                     onValueChange = onText,
                     maxLines = 6,
-                    textStyle = TextStyle(color = p.text, fontSize = 15.sp, lineHeight = 21.sp, fontFamily = Manrope),
+                    textStyle = Ty.body.copy(color = p.text),
                     cursorBrush = SolidColor(p.accent),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -658,20 +675,20 @@ private fun Composer(
             Spacer(Modifier.width(8.dp))
             val canSend = !sending && (text.isNotBlank() || attachments.isNotEmpty())
             Box(
-                Modifier.size(46.dp).clip(CircleShape).background(if (canSend) p.accent else p.surface2)
+                Modifier.size(48.dp).clip(CircleShape).background(if (canSend) p.accent else p.surface2)
                     .clickable(enabled = canSend, role = Role.Button, onClickLabel = "Send", onClick = onSend),
                 contentAlignment = Alignment.Center,
             ) {
                 if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = p.accent)
-                else Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = if (canSend) p.onAccent else p.sub, modifier = Modifier.size(20.dp))
+                else Icon(Icons.Filled.ArrowUpward, contentDescription = "Send", tint = if (canSend) p.onAccent else p.sub, modifier = Modifier.size(22.dp))
             }
         }
         if (!mms && text.length > 60) {
             val info = remember(text) { SmsMessage.calculateLength(text, false) }
             Text(
                 "${info[2]} left · ${info[0]} SMS",
-                color = p.sub, fontSize = 11.sp,
-                modifier = Modifier.padding(start = 78.dp, bottom = 8.dp),
+                style = Ty.caption, color = p.sub,
+                modifier = Modifier.padding(start = 72.dp, bottom = 8.dp),
             )
         }
     }

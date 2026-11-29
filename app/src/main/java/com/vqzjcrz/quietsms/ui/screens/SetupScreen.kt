@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vqzjcrz.quietsms.ui.AppViewModel
 import com.vqzjcrz.quietsms.ui.theme.LocalPalette
+import com.vqzjcrz.quietsms.ui.theme.Ty
 
 @Composable
 fun SetupScreen(vm: AppViewModel) {
@@ -55,13 +57,13 @@ fun SetupScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().background(p.bg).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(72.dp).clip(RoundedCornerShape(24.dp)).background(p.accent), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(p.accent), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.GppGood, contentDescription = null, tint = p.onAccent, modifier = Modifier.size(38.dp))
         }
         Spacer(Modifier.height(24.dp))
-        Text("QuietSMS", color = p.text, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+        Text("QuietSMS", style = Ty.display.copy(fontSize = 34.sp, lineHeight = 40.sp), color = p.text)
         Spacer(Modifier.height(6.dp))
-        Text("Texting without the spam.", color = p.sub, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text("Texting without the spam.", style = Ty.body.copy(fontSize = 17.sp, lineHeight = 24.sp), color = p.sub)
         Spacer(Modifier.height(32.dp))
         Feature(Icons.Outlined.GppGood, "Spam blocked by default", "Scam texts, links from strangers and email spam go to Spam quietly. People you know always get through.")
         Feature(Icons.Filled.Group, "Group chats that stay together", "Chats are matched by who's in them, so groups don't split into duplicates.")
@@ -78,7 +80,7 @@ fun SetupScreen(vm: AppViewModel) {
         Spacer(Modifier.height(12.dp))
         Text(
             "Android only lets the default SMS app send and receive texts. You can switch back any time; your messages stay on your phone.",
-            color = p.sub, fontSize = 13.sp, lineHeight = 18.sp,
+            style = Ty.bodySmall, color = p.sub,
         )
     }
 }
@@ -87,13 +89,13 @@ fun SetupScreen(vm: AppViewModel) {
 private fun Feature(icon: ImageVector, title: String, body: String) {
     val p = LocalPalette.current
     Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(p.chip), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = p.chipText, modifier = Modifier.size(24.dp))
+        Box(Modifier.size(44.dp).clip(CircleShape).background(p.accentContainer), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = p.onAccentContainer, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.fillMaxWidth()) {
-            Text(title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-            Text(body, color = p.sub, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(title, style = Ty.headline, color = p.text)
+            Text(body, style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }

@@ -9,6 +9,7 @@ import android.text.format.DateUtils
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +20,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,7 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -56,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vqzjcrz.quietsms.ui.theme.LocalPalette
+import com.vqzjcrz.quietsms.ui.theme.Ty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -107,7 +111,7 @@ private val avatarColors = listOf(
 fun avatarColor(key: String): Color = avatarColors[abs(key.hashCode()) % avatarColors.size]
 
 @Composable
-fun Avatar(title: String, key: String, photo: String?, group: Boolean, size: Dp = 52.dp) {
+fun Avatar(title: String, key: String, photo: String?, group: Boolean, size: Dp = 48.dp) {
     val bmp = rememberBitmap(photo?.let(Uri::parse), 192)
     Box(
         modifier = Modifier.size(size).clip(CircleShape).background(avatarColor(key)),
@@ -115,18 +119,26 @@ fun Avatar(title: String, key: String, photo: String?, group: Boolean, size: Dp 
     ) {
         when {
             bmp != null -> Image(bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
-            group -> Icon(Icons.Filled.Group, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.46f))
+            group -> Icon(Icons.Outlined.Group, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.46f))
             else -> {
                 val initial = title.firstOrNull { it.isLetter() }?.uppercaseChar()?.toString() ?: "#"
-                Text(initial, color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.37f).sp)
+                Text(initial, color = Color.White, style = Ty.headline.copy(fontSize = (size.value * 0.375f).sp, lineHeight = (size.value * 0.5f).sp))
             }
         }
     }
 }
 
-/** 44dp round button on surface2, like the previews' header buttons. */
+/** 48dp icon button. Plain by default; [filled] gives it a tonal circle. */
 @Composable
-fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, filled: Boolean = true, size: Dp = 44.dp, badge: Boolean = false) {
+fun RoundButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    filled: Boolean = false,
+    size: Dp = 48.dp,
+    badge: Boolean = false,
+    tint: Color? = null,
+) {
     val p = LocalPalette.current
     Box(
         Modifier
@@ -137,12 +149,9 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, filled: B
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = p.text, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = tint ?: if (filled) p.text else p.sub, modifier = Modifier.size(24.dp))
         if (badge) {
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 9.dp).size(11.dp).clip(CircleShape)
-                    .background(p.surface2).padding(2.dp).clip(CircleShape).background(p.accent),
-            )
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp).size(8.dp).clip(CircleShape).background(p.accent))
         }
     }
 }
@@ -152,45 +161,67 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, filled: B
 fun ScreenHeader(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     val p = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, filled = false)
-        Spacer(Modifier.width(6.dp))
-        Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = p.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, tint = p.text)
+        Spacer(Modifier.width(4.dp))
+        Text(title, style = Ty.title, color = p.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         actions()
     }
 }
 
+/** Sentence-case list subheader in the accent color (Material 3 style). */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text.uppercase(),
-        fontSize = 13.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 0.5.sp,
-        color = LocalPalette.current.sub,
-        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 10.dp),
+        text,
+        style = Ty.label,
+        color = LocalPalette.current.accentText,
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
     )
 }
 
-/** Rounded surface card holding rows. */
+/** Grouped list card: white surface, hairline border, 16dp corners. */
 @Composable
 fun QCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPalette.current
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(LocalPalette.current.surface),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(p.surface)
+            .border(1.dp, p.line, RoundedCornerShape(16.dp)),
         content = content,
     )
 }
 
 @Composable
+fun Divider(inset: Dp = 0.dp) {
+    Box(Modifier.fillMaxWidth().padding(start = inset).height(1.dp).background(LocalPalette.current.line))
+}
+
+/** Material 3 switch: 52x32 track, 24dp thumb when on, 16dp outlined thumb when off. */
+@Composable
 fun QSwitch(checked: Boolean) {
     val p = LocalPalette.current
     Box(
-        Modifier.width(50.dp).height(30.dp).clip(RoundedCornerShape(15.dp)).background(if (checked) p.accent else p.off).padding(3.dp),
+        Modifier.width(52.dp).height(32.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (checked) p.accent else p.surface2)
+            .border(2.dp, if (checked) p.accent else p.sub, RoundedCornerShape(16.dp))
+            .padding(horizontal = if (checked) 4.dp else 6.dp),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Box(Modifier.size(24.dp).clip(CircleShape).background(if (checked) p.onAccent else Color.White))
+        Box(Modifier.size(if (checked) 24.dp else 16.dp).clip(CircleShape).background(if (checked) p.onAccent else p.sub))
+    }
+}
+
+/** Material 3 radio button. */
+@Composable
+fun QRadio(selected: Boolean) {
+    val p = LocalPalette.current
+    Box(
+        Modifier.size(20.dp).clip(CircleShape).border(2.dp, if (selected) p.accent else p.sub, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(p.accent))
     }
 }
 
@@ -199,17 +230,17 @@ fun ToggleRow(title: String, desc: String?, checked: Boolean, divider: Boolean =
     val p = LocalPalette.current
     Column {
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(role = Role.Switch) { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
-                if (desc != null) Text(desc, fontSize = 13.sp, color = p.sub, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(title, style = Ty.item, color = p.text)
+                if (desc != null) Text(desc, style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(top = 2.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             QSwitch(checked)
         }
-        if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(p.surface2))
+        if (divider) Divider()
     }
 }
 
@@ -218,33 +249,58 @@ fun NavRow(title: String, value: String? = null, desc: String? = null, divider: 
     val p = LocalPalette.current
     Column {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 15.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
-                if (desc != null) Text(desc, fontSize = 13.sp, color = p.sub, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(title, style = Ty.item.copy(fontWeight = FontWeight.Normal), color = p.text)
+                if (desc != null) Text(desc, style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(top = 2.dp))
             }
-            if (value != null) Text(value, fontSize = 14.sp, color = p.sub, modifier = Modifier.padding(start = 12.dp))
+            if (value != null) Text(value, style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(start = 12.dp))
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
-                tint = p.sub, modifier = Modifier.padding(start = 6.dp).size(20.dp),
+                tint = p.sub, modifier = Modifier.padding(start = 4.dp).size(20.dp),
             )
         }
-        if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(p.surface2))
+        if (divider) Divider()
     }
 }
 
-/** Pill chip used for inbox filters. */
+/** Underlined tabs with an optional count badge on each. */
 @Composable
-fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+fun UnderlineTabs(tabs: List<Pair<String, Int>>, selected: Int, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
-    Box(
-        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(if (selected) p.accent else p.surface2)
-            .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, color = if (selected) p.onAccent else p.text)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            tabs.forEachIndexed { i, (label, count) ->
+                val on = i == selected
+                Box(
+                    Modifier.weight(1f).height(48.dp).clickable(role = Role.Tab) { onSelect(i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, style = Ty.button.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) p.accentText else p.sub)
+                        if (count > 0) {
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                Modifier.defaultMinSize(minWidth = 20.dp).height(20.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(if (on) p.accent else p.surface2).padding(horizontal = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(count.toString(), style = Ty.caption.copy(fontWeight = FontWeight.SemiBold), color = if (on) p.onAccent else p.sub)
+                            }
+                        }
+                    }
+                    if (on) {
+                        Box(
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp).height(3.dp)
+                                .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(p.accent),
+                        )
+                    }
+                }
+            }
+        }
+        Divider()
     }
 }
 
@@ -254,22 +310,85 @@ fun Tag(text: String, warn: Boolean = false) {
     val p = LocalPalette.current
     Text(
         text,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.ExtraBold,
-        color = if (warn) p.warnText else p.chipText,
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (warn) p.warnBg else p.chip).padding(horizontal = 8.dp, vertical = 3.dp),
+        style = Ty.caption.copy(fontWeight = FontWeight.Medium),
+        color = if (warn) p.warnText else p.onAccentContainer,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (warn) p.warnBg else p.accentContainer).padding(horizontal = 8.dp, vertical = 4.dp),
     )
+}
+
+/** Text button (no fill) in the accent color. */
+@Composable
+fun QTextButton(text: String, onClick: () -> Unit, color: Color? = null) {
+    val p = LocalPalette.current
+    Box(
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = Ty.button, color = color ?: p.accentText)
+    }
+}
+
+/** Outlined pill button. */
+@Composable
+fun QOutlinedButton(text: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(
+        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, p.off, RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = Ty.button, color = p.accentText)
+    }
 }
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val p = LocalPalette.current
     Box(
-        modifier.height(54.dp).clip(RoundedCornerShape(18.dp)).background(if (enabled) p.accent else p.off)
+        modifier.height(52.dp).clip(RoundedCornerShape(26.dp)).background(if (enabled) p.accent else p.surface2)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (enabled) p.onAccent else p.sub, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(text, style = Ty.button.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = if (enabled) p.onAccent else p.sub)
+    }
+}
+
+/** 48dp pill input with placeholder, used for search and entry fields. */
+@Composable
+fun PillField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    leading: ImageVector? = null,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
+    trailing: @Composable (() -> Unit)? = null,
+) {
+    val p = LocalPalette.current
+    Row(
+        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(p.surface2)
+            .padding(start = 16.dp, end = if (trailing != null) 4.dp else 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) {
+            Icon(leading, contentDescription = null, tint = p.sub, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+        }
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) Text(placeholder, style = Ty.body, color = p.sub)
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = Ty.body.copy(color = p.text),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        trailing?.invoke()
     }
 }
 
@@ -277,32 +396,27 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 fun BusyOverlay(text: String) {
     val p = LocalPalette.current
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-        Surface(shape = RoundedCornerShape(24.dp), color = p.surface, shadowElevation = 8.dp) {
+        Surface(shape = RoundedCornerShape(24.dp), color = p.surface, shadowElevation = 6.dp) {
             Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(28.dp), color = p.accent)
+                CircularProgressIndicator(Modifier.size(24.dp), color = p.accent, strokeWidth = 2.5.dp)
                 Spacer(Modifier.width(16.dp))
-                Text(text, color = p.text, fontSize = 15.sp)
+                Text(text, style = Ty.body, color = p.text)
             }
         }
     }
 }
 
-/** Tinted card with optional text buttons (setup hints in the inbox). */
+/** Quiet notice with text actions (setup hints in the inbox). */
 @Composable
 fun Banner(text: String, actions: List<Pair<String, () -> Unit>>, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(p.chip)
-            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(p.surface2)
+            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
     ) {
-        Text(text, color = p.chipText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp, modifier = Modifier.padding(end = 8.dp))
+        Text(text, style = Ty.bodySmall, color = p.text, modifier = Modifier.padding(end = 12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            actions.forEach { (label, action) ->
-                Text(
-                    label, color = p.chipText, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = action).padding(horizontal = 12.dp, vertical = 10.dp),
-                )
-            }
+            actions.forEach { (label, action) -> QTextButton(label, action) }
         }
     }
 }

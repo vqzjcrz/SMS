@@ -202,6 +202,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (android.os.Build.VERSION.SDK_INT < 33) toast("Copied $code")
     }
 
+    fun firstName(number: String): String =
+        Contacts.lookup(ctx, number)?.name?.substringBefore(' ')?.takeIf { it.isNotBlank() } ?: norm.display(number)
+
     fun isKnown(number: String): Boolean = Contacts.lookup(ctx, number) != null
 
     fun titleFor(participants: List<String>): String =

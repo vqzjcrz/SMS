@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -55,7 +56,7 @@ import com.vqzjcrz.quietsms.data.Contacts
 import com.vqzjcrz.quietsms.ui.AppViewModel
 import com.vqzjcrz.quietsms.ui.Screen
 import com.vqzjcrz.quietsms.ui.theme.LocalPalette
-import com.vqzjcrz.quietsms.ui.theme.Manrope
+import com.vqzjcrz.quietsms.ui.theme.Ty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -103,32 +104,32 @@ fun NewMessageScreen(vm: AppViewModel, screen: Screen.NewMessage) {
                 ) {
                     recipients.forEach { r ->
                         Row(
-                            Modifier.clip(RoundedCornerShape(18.dp)).background(p.chip)
+                            Modifier.clip(RoundedCornerShape(8.dp)).background(p.accentContainer)
                                 .clickable(role = Role.Button, onClickLabel = "Remove ${r.second}") { recipients.remove(r) }
-                                .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                                .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(r.second, color = p.chipText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(r.second, style = Ty.button, color = p.onAccentContainer)
                             Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Filled.Close, contentDescription = null, tint = p.chipText, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Filled.Close, contentDescription = null, tint = p.onAccentContainer, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
             }
             Row(
-                Modifier.fillMaxWidth().padding(16.dp).height(52.dp).clip(RoundedCornerShape(26.dp)).background(p.surface2)
+                Modifier.fillMaxWidth().padding(16.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(p.surface2)
                     .padding(start = 18.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("To", color = p.sub, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("To", style = Ty.body.copy(fontWeight = FontWeight.Medium), color = p.sub)
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) {
-                    if (input.isEmpty()) Text("Name or number", color = p.sub, fontSize = 15.sp)
+                    if (input.isEmpty()) Text("Name or number", style = Ty.body, color = p.sub)
                     BasicTextField(
                         value = input,
                         onValueChange = { input = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = p.text, fontSize = 15.sp, fontFamily = Manrope),
+                        textStyle = Ty.body.copy(color = p.text),
                         cursorBrush = SolidColor(p.accent),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { addRaw() }),
@@ -145,25 +146,25 @@ fun NewMessageScreen(vm: AppViewModel, screen: Screen.NewMessage) {
             if (!Contacts.hasPermission(ctx)) {
                 Text(
                     "Allow contacts access in Settings to search by name.",
-                    color = p.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp),
+                    style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(suggestions, key = { it.name + it.number }) { c ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(18.dp)).clickable {
+                        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable {
                             if (recipients.none { Addresses.looseEquals(vm.norm.normalize(it.first), vm.norm.normalize(c.number)) }) {
                                 recipients += c.number to c.name
                             }
                             input = ""
-                        }.padding(horizontal = 12.dp, vertical = 10.dp),
+                        }.padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(c.name, c.number, null, false, 44.dp)
-                        Spacer(Modifier.width(14.dp))
+                        Avatar(c.name, c.number, null, false, 40.dp)
+                        Spacer(Modifier.width(16.dp))
                         Column {
-                            Text(c.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("${c.label} · ${vm.norm.display(c.number)}", color = p.sub, fontSize = 13.sp)
+                            Text(c.name, style = Ty.item, color = p.text)
+                            Text("${c.label} · ${vm.norm.display(c.number)}", style = Ty.bodySmall, color = p.sub)
                         }
                     }
                 }

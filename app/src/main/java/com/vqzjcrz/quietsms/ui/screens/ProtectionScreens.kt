@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,7 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.GppGood
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
@@ -62,7 +63,7 @@ import com.vqzjcrz.quietsms.ui.AppViewModel
 import com.vqzjcrz.quietsms.ui.ListKind
 import com.vqzjcrz.quietsms.ui.Screen
 import com.vqzjcrz.quietsms.ui.theme.LocalPalette
-import com.vqzjcrz.quietsms.ui.theme.Manrope
+import com.vqzjcrz.quietsms.ui.theme.Ty
 
 private data class Level(val level: Protection, val name: String, val desc: String, val recommended: Boolean = false)
 
@@ -86,19 +87,19 @@ fun ProtectionScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
             item { Hero(vm) }
             item { SectionLabel("Protection level") }
             item {
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LEVELS.forEach { l -> LevelCard(l, vm.protection == l.level) { vm.setProtectionLevel(l.level) } }
-                }
-            }
-            item {
-                Spacer(Modifier.height(18.dp))
                 QCard {
-                    ToggleRow("Always allow verification codes", "Banks, logins and deliveries from short codes", vm.allowCodes) { vm.setAllowCodesOn(it) }
-                    ToggleRow("Block silently", "No notification when something is caught", vm.silentBlocking, divider = false) { vm.setSilent(it) }
+                    LEVELS.forEachIndexed { i, l -> LevelRow(l, vm.protection == l.level, divider = i < LEVELS.lastIndex) { vm.setProtectionLevel(l.level) } }
                 }
             }
             item {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(16.dp))
+                QCard {
+                    ToggleRow("Allow verification codes", "Short codes from banks, logins and deliveries", vm.allowCodes) { vm.setAllowCodesOn(it) }
+                    ToggleRow("Block silently", "No notification for blocked texts", vm.silentBlocking, divider = false) { vm.setSilent(it) }
+                }
+            }
+            item {
+                Spacer(Modifier.height(16.dp))
                 QCard {
                     NavRow("Blocked numbers", value = vm.blockedNumbers.size.toString()) { vm.push(Screen.SpamList(ListKind.BLOCKED_NUMBERS)) }
                     NavRow("Blocked words", value = vm.blockedWords.size.toString()) { vm.push(Screen.SpamList(ListKind.BLOCKED_WORDS)) }
@@ -106,25 +107,26 @@ fun ProtectionScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().padding(end = 24.dp), verticalAlignment = Alignment.Bottom) {
+                Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.Bottom) {
                     SectionLabel("Recently blocked", Modifier.weight(1f))
                     if (vm.spamItems.isNotEmpty()) {
-                        Text(
-                            "See all ${vm.spamItems.size}", color = p.accentText, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { vm.push(Screen.Blocked) }.padding(4.dp),
-                        )
+                        Box(Modifier.padding(bottom = 2.dp)) { QTextButton("See all ${vm.spamItems.size}", { vm.push(Screen.Blocked) }) }
                     }
                 }
             }
-            if (vm.spamItems.isEmpty()) {
-                item {
+            item {
+                if (vm.spamItems.isEmpty()) {
                     Text(
                         "Nothing caught yet. Blocked texts land here quietly.",
-                        color = p.sub, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp),
+                        style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(horizontal = 16.dp),
                     )
+                } else {
+                    QCard {
+                        val shown = vm.spamItems.take(3)
+                        shown.forEachIndexed { i, s -> CaughtRow(vm, s, divider = i < shown.lastIndex) }
+                    }
                 }
             }
-            items(vm.spamItems.take(3), key = { it.id }) { s -> CaughtCard(vm, s) }
         }
     }
 }
@@ -133,108 +135,91 @@ fun ProtectionScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
 private fun Hero(vm: AppViewModel) {
     val p = LocalPalette.current
     val on = vm.protection != Protection.OFF
-    val bg = if (on) p.accent else p.surface
-    val fg = if (on) p.onAccent else p.text
     val total = vm.spamItems.size
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(26.dp)).background(bg).padding(20.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(16.dp)).background(p.surface2).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(if (on) Color.White.copy(alpha = 0.18f) else p.surface2),
+            Modifier.size(48.dp).clip(CircleShape).background(if (on) p.accentContainer else p.warnBg),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(if (on) Icons.Outlined.GppGood else Icons.Outlined.Shield, contentDescription = null, tint = fg, modifier = Modifier.size(30.dp))
+            Icon(
+                if (on) Icons.Outlined.GppGood else Icons.Outlined.Shield, contentDescription = null,
+                tint = if (on) p.onAccentContainer else p.warnText, modifier = Modifier.size(24.dp),
+            )
         }
         Spacer(Modifier.width(16.dp))
         Column {
             Text(
                 when (vm.protection) {
                     Protection.OFF -> "Protection is off"
-                    Protection.STANDARD -> "You're protected"
+                    Protection.STANDARD -> "Protection is on"
                     Protection.STRICT -> "Strict protection"
                 },
-                color = fg, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold,
+                style = Ty.headline, color = p.text,
             )
             Text(
                 when (vm.protection) {
-                    Protection.OFF -> "Spam texts will land in your inbox with everything else."
-                    Protection.STANDARD -> "Standard · ${vm.blockedThisWeek} blocked this week, $total kept in Spam"
-                    Protection.STRICT -> "Only people you know get through · $total in Spam"
+                    Protection.OFF -> "Spam will reach your inbox"
+                    Protection.STANDARD -> "Standard · ${vm.blockedThisWeek} blocked this week" + if (total > 0) ", $total in Spam" else ""
+                    Protection.STRICT -> "Only people you know get through"
                 },
-                color = fg.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp),
+                style = Ty.bodySmall, color = p.sub,
             )
         }
     }
 }
 
 @Composable
-private fun LevelCard(l: Level, selected: Boolean, onClick: () -> Unit) {
+private fun LevelRow(l: Level, selected: Boolean, divider: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (selected) p.surface else Color.Transparent)
-            .border(if (selected) 2.dp else 1.dp, if (selected) p.accent else p.surface2, RoundedCornerShape(20.dp))
-            .clickable(role = Role.RadioButton, onClick = onClick).padding(16.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(
-            Modifier.padding(top = 1.dp).size(22.dp).clip(CircleShape).border(2.dp, if (selected) p.accent else p.sub, CircleShape),
-            contentAlignment = Alignment.Center,
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick).padding(16.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(p.accent))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(l.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                if (l.recommended) {
-                    Spacer(Modifier.width(8.dp))
-                    Tag("Recommended")
-                }
+            Box(Modifier.padding(top = 1.dp)) { QRadio(selected) }
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(if (l.recommended) "${l.name} (recommended)" else l.name, style = Ty.item, color = p.text)
+                Text(l.desc, style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(top = 2.dp))
             }
-            Text(l.desc, color = p.sub, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
         }
+        if (divider) Divider()
     }
 }
 
 @Composable
-private fun CaughtCard(vm: AppViewModel, s: SpamItem) {
+private fun CaughtRow(vm: AppViewModel, s: SpamItem, divider: Boolean) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     val name = remember(s.address) { Contacts.lookup(ctx, s.address)?.name }
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(p.surface)
-            .clickable { expanded = !expanded }.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column {
+        Column(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    name ?: vm.norm.display(s.address).ifBlank { "Unknown sender" },
+                    style = Ty.body.copy(fontWeight = FontWeight.Medium), color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(formatListTime(ctx, s.date), style = Ty.caption, color = p.sub, modifier = Modifier.padding(start = 8.dp))
+            }
             Text(
-                name ?: vm.norm.display(s.address).ifBlank { "Unknown sender" },
-                color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                s.body.ifBlank { if (s.attachments > 0) "${s.attachments} attachment(s)" else "(empty)" },
+                style = Ty.bodySmall, color = p.sub,
+                maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.width(8.dp))
-            Tag(s.reason, warn = true)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                Tag(s.reason, warn = true)
+                Spacer(Modifier.weight(1f))
+                QTextButton("Delete", { vm.deleteSpam(s) }, color = p.sub)
+                Spacer(Modifier.width(4.dp))
+                QOutlinedButton("Not spam") { vm.restoreSpam(s, allowSender = true) }
+            }
         }
-        Text(
-            s.body.ifBlank { if (s.attachments > 0) "${s.attachments} attachment(s)" else "(empty)" },
-            color = p.sub, fontSize = 14.sp, lineHeight = 20.sp,
-            maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Not spam", color = p.accentText, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { vm.restoreSpam(s, allowSender = true) }.padding(vertical = 10.dp, horizontal = 2.dp),
-            )
-            Spacer(Modifier.width(18.dp))
-            Text(
-                "Delete", color = p.sub, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { vm.deleteSpam(s) }.padding(vertical = 10.dp, horizontal = 2.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            Text(formatListTime(ctx, s.date), color = p.sub, fontSize = 12.sp)
-        }
+        if (divider) Divider()
     }
 }
 
@@ -247,19 +232,24 @@ fun BlockedScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
         LazyColumn(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
                 ScreenHeader("Spam", { vm.pop() }) {
-                    if (vm.spamItems.isNotEmpty()) RoundButton(Icons.Filled.Delete, "Delete all", { confirmAll = true }, filled = false)
+                    if (vm.spamItems.isNotEmpty()) RoundButton(Icons.Outlined.Delete, "Delete all", { confirmAll = true })
                 }
             }
             item {
                 Text(
                     if (vm.retentionDays > 0) "Caught texts are deleted after ${vm.retentionDays} days." else "Caught texts are kept until you delete them.",
-                    color = p.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                    style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                 )
             }
-            if (vm.spamItems.isEmpty()) {
-                item { Text("Nothing here", color = p.sub, fontSize = 15.sp, modifier = Modifier.padding(24.dp)) }
+            item {
+                if (vm.spamItems.isEmpty()) {
+                    Text("Nothing here", style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(16.dp))
+                } else {
+                    QCard {
+                        vm.spamItems.forEachIndexed { i, s -> CaughtRow(vm, s, divider = i < vm.spamItems.lastIndex) }
+                    }
+                }
             }
-            items(vm.spamItems, key = { it.id }) { s -> CaughtCard(vm, s) }
         }
     }
     if (confirmAll) {
@@ -288,53 +278,49 @@ fun SpamListScreen(vm: AppViewModel, kind: ListKind) {
         LazyColumn(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()), contentPadding = PaddingValues(bottom = 32.dp)) {
             item { ScreenHeader(kind.title, { vm.pop() }) }
             item {
-                Text(kind.empty, color = p.sub, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
+                Text(kind.empty, style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
             }
             item {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(52.dp).clip(RoundedCornerShape(26.dp)).background(p.surface2)
-                        .padding(start = 18.dp, end = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        if (input.isEmpty()) Text(kind.hint, color = p.sub, fontSize = 15.sp)
-                        BasicTextField(
-                            value = input,
-                            onValueChange = { input = it },
-                            singleLine = true,
-                            textStyle = TextStyle(color = p.text, fontSize = 15.sp, fontFamily = Manrope),
-                            cursorBrush = SolidColor(p.accent),
-                            keyboardOptions = KeyboardOptions(keyboardType = if (isNumber) KeyboardType.Phone else KeyboardType.Text, imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { add() }),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(if (input.isNotBlank()) p.accent else p.off)
-                            .clickable(enabled = input.isNotBlank(), role = Role.Button, onClickLabel = "Add") { add() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = "Add", tint = if (input.isNotBlank()) p.onAccent else p.sub)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
+                PillField(
+                    value = input,
+                    onValueChange = { input = it },
+                    placeholder = kind.hint,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = if (isNumber) KeyboardType.Phone else KeyboardType.Text, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { add() }),
+                    trailing = {
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape).background(if (input.isNotBlank()) p.accent else p.surface2)
+                                .clickable(enabled = input.isNotBlank(), role = Role.Button, onClickLabel = "Add") { add() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = "Add", tint = if (input.isNotBlank()) p.onAccent else p.sub)
+                        }
+                    },
+                )
+                Spacer(Modifier.height(16.dp))
             }
-            if (values.isEmpty()) {
-                item { Text("Nothing added yet", color = p.sub, fontSize = 15.sp, modifier = Modifier.padding(24.dp)) }
-            }
-            items(values, key = { it }) { v ->
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(p.surface)
-                        .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                        val ctx = LocalContext.current
-                        val name = if (isNumber) remember(v) { Contacts.lookup(ctx, v)?.name } else null
-                        Text(name ?: if (isNumber) vm.norm.display(v) else v, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        if (name != null) Text(vm.norm.display(v), color = p.sub, fontSize = 13.sp)
+            item {
+                if (values.isEmpty()) {
+                    Text("Nothing added yet", style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(16.dp))
+                } else {
+                    val ctx = LocalContext.current
+                    QCard {
+                        values.forEachIndexed { i, v ->
+                            val name = if (isNumber) Contacts.lookup(ctx, v)?.name else null
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                                    Text(name ?: if (isNumber) vm.norm.display(v) else v, style = Ty.item.copy(fontWeight = FontWeight.Normal), color = p.text)
+                                    if (name != null) Text(vm.norm.display(v), style = Ty.bodySmall, color = p.sub)
+                                }
+                                RoundButton(Icons.Filled.Close, "Remove", { vm.removeFromList(kind, v) })
+                            }
+                            if (i < values.lastIndex) Divider()
+                        }
                     }
-                    RoundButton(Icons.Filled.Close, "Remove", { vm.removeFromList(kind, v) }, filled = false)
                 }
             }
         }

@@ -43,6 +43,7 @@ import com.vqzjcrz.quietsms.spam.Protection
 import com.vqzjcrz.quietsms.ui.AppViewModel
 import com.vqzjcrz.quietsms.ui.Screen
 import com.vqzjcrz.quietsms.ui.theme.LocalPalette
+import com.vqzjcrz.quietsms.ui.theme.Ty
 import com.vqzjcrz.quietsms.ui.theme.Themes
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -106,30 +107,30 @@ fun SettingsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                 item {
                     Text(
                         "QuietSMS leaves your own number out of group chats so a group never splits into two threads. It's read from your SIM or learned from your MMS history.",
-                        color = p.sub, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 10.dp),
+                        style = Ty.bodySmall, color = p.sub, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     )
                 }
                 item {
                     QCard {
                         if (vm.selfNumbers.isEmpty()) {
-                            Text("Not detected yet", color = p.sub, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
+                            Text("Not detected yet", style = Ty.body, color = p.sub, modifier = Modifier.padding(16.dp))
                         }
                         vm.selfNumbers.forEach { n ->
                             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(vm.norm.display(n), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                RoundButton(Icons.Filled.Close, "Not my number", { vm.removeSelfNumber(n) }, filled = false)
+                                Text(vm.norm.display(n), style = Ty.item.copy(fontWeight = FontWeight.Normal), color = p.text, modifier = Modifier.weight(1f))
+                                RoundButton(Icons.Filled.Close, "Not my number", { vm.removeSelfNumber(n) })
                             }
                         }
                         NavRow("Add my number", divider = false) { addNumber = true }
                     }
                 }
                 item {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                        TextButton(onClick = { vm.rescanSelf() }) { Text("Scan MMS history", color = p.accentText, fontWeight = FontWeight.Bold) }
+                    Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        QTextButton("Scan MMS history", { vm.rescanSelf() })
                         val missing = listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS)
                             .filter { ctx.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
                         if (missing.isNotEmpty()) {
-                            TextButton(onClick = { permLauncher.launch(missing.toTypedArray()) }) { Text("Read from SIM", color = p.accentText, fontWeight = FontWeight.Bold) }
+                            QTextButton("Read from SIM", { permLauncher.launch(missing.toTypedArray()) })
                         }
                     }
                 }
@@ -206,7 +207,7 @@ fun SettingsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                             Text(
                                 label + if (vm.retentionDays == d) "  ✓" else "",
                                 color = if (vm.retentionDays == d) p.accentText else p.text,
-                                fontWeight = if (vm.retentionDays == d) FontWeight.ExtraBold else FontWeight.Medium,
+                                fontWeight = if (vm.retentionDays == d) FontWeight.SemiBold else FontWeight.Normal,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }

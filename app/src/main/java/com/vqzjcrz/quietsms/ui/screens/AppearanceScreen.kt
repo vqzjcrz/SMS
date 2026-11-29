@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vqzjcrz.quietsms.ui.AppViewModel
 import com.vqzjcrz.quietsms.ui.theme.LocalPalette
+import com.vqzjcrz.quietsms.ui.theme.Ty
 import com.vqzjcrz.quietsms.ui.theme.Palette
 import com.vqzjcrz.quietsms.ui.theme.Themes
 
@@ -43,16 +44,16 @@ fun AppearanceScreen(vm: AppViewModel) {
         Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).verticalScroll(rememberScrollState())) {
             ScreenHeader("Appearance", { vm.pop() })
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(16.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(16.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    "Ooh, which theme are you going with?", color = p.text, fontSize = 15.sp, lineHeight = 21.sp,
-                    modifier = Modifier.widthIn(max = 240.dp).clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)).background(p.surface2).padding(horizontal = 14.dp, vertical = 10.dp),
+                    "Ooh, which theme are you going with?", style = Ty.body, color = p.text,
+                    modifier = Modifier.widthIn(max = 240.dp).clip(RoundedCornerShape(18.dp)).background(p.inBubble).padding(horizontal = 12.dp, vertical = 8.dp),
                 )
                 Text(
-                    "${p.name}, obviously", color = p.onAccent, fontSize = 15.sp,
-                    modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)).background(p.accent).padding(horizontal = 14.dp, vertical = 10.dp),
+                    "${p.name}, obviously", style = Ty.body, color = p.onAccent,
+                    modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(18.dp)).background(p.accent).padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
             SectionLabel("Theme")
@@ -78,9 +79,9 @@ private fun ThemeCard(t: Palette, selected: Boolean, modifier: Modifier, onClick
     val p = LocalPalette.current
     Column(
         modifier
-            .border(if (selected) 3.dp else 1.dp, if (selected) p.accent else p.surface2, RoundedCornerShape(22.dp))
-            .padding(if (selected) 3.dp else 1.dp)
-            .clip(RoundedCornerShape(19.dp))
+            .border(if (selected) 2.dp else 1.dp, if (selected) p.accent else p.line, RoundedCornerShape(16.dp))
+            .padding(if (selected) 2.dp else 1.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(t.surface)
             .clickable(role = Role.RadioButton, onClickLabel = "Use ${t.name} theme", onClick = onClick),
     ) {
@@ -92,7 +93,7 @@ private fun ThemeCard(t: Palette, selected: Boolean, modifier: Modifier, onClick
             Box(Modifier.align(Alignment.End).width(80.dp).height(18.dp).clip(RoundedCornerShape(9.dp, 9.dp, 3.dp, 9.dp)).background(t.accent))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(t.name, color = t.text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            Text(t.name, style = Ty.button, color = t.text, modifier = Modifier.weight(1f))
             if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = t.accent, modifier = Modifier.size(18.dp))
         }
     }

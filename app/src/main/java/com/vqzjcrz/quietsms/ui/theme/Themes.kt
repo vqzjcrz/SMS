@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.vqzjcrz.quietsms.R
 
@@ -42,22 +43,29 @@ data class Palette(
     val warnBg: Color,
     val warnText: Color,
     val off: Color,
+    /** Hairlines and card borders. */
+    val line: Color,
+    /** Tonal fill for the New chat button, code chips and status icons. */
+    val accentContainer: Color,
+    val onAccentContainer: Color,
 )
 
 object Themes {
     val DAYLIGHT = Palette(
         "daylight", "Daylight", false,
-        bg = Color(0xFFF6F7FB), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEAEDF5), inBubble = Color(0xFFFFFFFF),
-        text = Color(0xFF11131A), sub = Color(0xFF555B6B), accent = Color(0xFF3D5AFE), accentText = Color(0xFF2F45D6),
+        bg = Color(0xFFFBFBFD), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFF0F1F5), inBubble = Color(0xFFF0F1F5),
+        text = Color(0xFF15171C), sub = Color(0xFF5F6470), accent = Color(0xFF3D5AFE), accentText = Color(0xFF2F45D6),
         onAccent = Color(0xFFFFFFFF), chip = Color(0xFFE3E8FF), chipText = Color(0xFF2234B8),
         warnBg = Color(0xFFFDE7E2), warnText = Color(0xFF9A2A12), off = Color(0xFFC9CEDA),
+        line = Color(0xFFE7E9EF), accentContainer = Color(0xFFDDE3FF), onAccentContainer = Color(0xFF16246E),
     )
     val MIDNIGHT = Palette(
         "midnight", "Midnight", true,
-        bg = Color(0xFF0D1120), surface = Color(0xFF151B2E), surface2 = Color(0xFF1C2340), inBubble = Color(0xFF1C2340),
-        text = Color(0xFFEEF1FA), sub = Color(0xFFA3ACC4), accent = Color(0xFF6E98FF), accentText = Color(0xFF8FB0FF),
+        bg = Color(0xFF0E1220), surface = Color(0xFF151B2E), surface2 = Color(0xFF1A2034), inBubble = Color(0xFF1E2540),
+        text = Color(0xFFECEFF7), sub = Color(0xFFA2AAC0), accent = Color(0xFF7A9CFF), accentText = Color(0xFF9DB5FF),
         onAccent = Color(0xFF0A0F1F), chip = Color(0xFF1E2B52), chipText = Color(0xFFC3D3FF),
         warnBg = Color(0xFF3A1F22), warnText = Color(0xFFFFB4A8), off = Color(0xFF3A4466),
+        line = Color(0xFF232A42), accentContainer = Color(0xFF26345F), onAccentContainer = Color(0xFFDCE4FF),
     )
     val OLED = Palette(
         "oled", "OLED", true,
@@ -65,6 +73,7 @@ object Themes {
         text = Color(0xFFF2F2F2), sub = Color(0xFFA3A3A3), accent = Color(0xFF3DDC97), accentText = Color(0xFF5BE6A9),
         onAccent = Color(0xFF00160C), chip = Color(0xFF0D2419), chipText = Color(0xFF86F2C4),
         warnBg = Color(0xFF2E1512), warnText = Color(0xFFFFB4A8), off = Color(0xFF3A3A3A),
+        line = Color(0xFF1E1E1E), accentContainer = Color(0xFF0D2E20), onAccentContainer = Color(0xFFA6F5CF),
     )
     val FOREST = Palette(
         "forest", "Forest", true,
@@ -72,20 +81,23 @@ object Themes {
         text = Color(0xFFE8F1EB), sub = Color(0xFFA2B8AA), accent = Color(0xFF9BD88A), accentText = Color(0xFFA9DF9A),
         onAccent = Color(0xFF0C1A0D), chip = Color(0xFF1F3324), chipText = Color(0xFFC4EDB8),
         warnBg = Color(0xFF38201A), warnText = Color(0xFFFFB8A3), off = Color(0xFF34473B),
+        line = Color(0xFF24362B), accentContainer = Color(0xFF2A4430), onAccentContainer = Color(0xFFCDEFC2),
     )
     val ROSE = Palette(
         "rose", "Rose", false,
-        bg = Color(0xFFFFF6F7), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFF9E4E8), inBubble = Color(0xFFFFFFFF),
+        bg = Color(0xFFFFF6F7), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFF9E4E8), inBubble = Color(0xFFF9E4E8),
         text = Color(0xFF2A1418), sub = Color(0xFF6E4F55), accent = Color(0xFFBE1E5A), accentText = Color(0xFFA3184C),
         onAccent = Color(0xFFFFFFFF), chip = Color(0xFFFBDDE5), chipText = Color(0xFF8E1442),
         warnBg = Color(0xFFFDE7E2), warnText = Color(0xFF9A2A12), off = Color(0xFFE3CBD0),
+        line = Color(0xFFF3DDE2), accentContainer = Color(0xFFFFD9E3), onAccentContainer = Color(0xFF5C0F2C),
     )
     val LAVENDER = Palette(
         "lavender", "Lavender", false,
-        bg = Color(0xFFF7F5FF), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFECE7FB), inBubble = Color(0xFFFFFFFF),
+        bg = Color(0xFFF7F5FF), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFECE7FB), inBubble = Color(0xFFECE7FB),
         text = Color(0xFF1B1630), sub = Color(0xFF5A5474), accent = Color(0xFF6A3BEF), accentText = Color(0xFF5A2DDB),
         onAccent = Color(0xFFFFFFFF), chip = Color(0xFFE6DEFF), chipText = Color(0xFF4A1FC2),
         warnBg = Color(0xFFFDE7E2), warnText = Color(0xFF9A2A12), off = Color(0xFFD3CCEA),
+        line = Color(0xFFE8E3F8), accentContainer = Color(0xFFE6DEFF), onAccentContainer = Color(0xFF2E1380),
     )
 
     val all = listOf(DAYLIGHT, MIDNIGHT, OLED, FOREST, ROSE, LAVENDER)
@@ -94,27 +106,37 @@ object Themes {
 
 val LocalPalette = staticCompositionLocalOf { Themes.DAYLIGHT }
 
-val Manrope = FontFamily(
-    Font(R.font.manrope, FontWeight.Normal),
-    Font(R.font.manrope, FontWeight.Medium),
-    Font(R.font.manrope, FontWeight.SemiBold),
-    Font(R.font.manrope, FontWeight.Bold),
-    Font(R.font.manrope, FontWeight.ExtraBold),
+val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
 )
 
-private fun TextStyle.m() = copy(fontFamily = Manrope)
+/**
+ * The app's whole type scale. Every text uses one of these; weights are
+ * 400 / 500 / 600 only.
+ */
+object Ty {
+    val display = TextStyle(fontFamily = Inter, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
+    val title = TextStyle(fontFamily = Inter, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
+    val headline = TextStyle(fontFamily = Inter, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    val item = TextStyle(fontFamily = Inter, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+    val body = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Normal)
+    val bodySmall = TextStyle(fontFamily = Inter, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal)
+    val label = TextStyle(fontFamily = Inter, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+    val button = TextStyle(fontFamily = Inter, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+    val caption = TextStyle(fontFamily = Inter, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal)
+}
+
+private fun TextStyle.inter() = copy(fontFamily = Inter)
 
 private val AppTypography: Typography = Typography().let { b ->
     Typography(
-        displayLarge = b.displayLarge.m(), displayMedium = b.displayMedium.m(), displaySmall = b.displaySmall.m(),
-        headlineLarge = b.headlineLarge.m(), headlineMedium = b.headlineMedium.m(), headlineSmall = b.headlineSmall.m(),
-        titleLarge = b.titleLarge.m().copy(fontWeight = FontWeight.ExtraBold),
-        titleMedium = b.titleMedium.m().copy(fontWeight = FontWeight.Bold),
-        titleSmall = b.titleSmall.m().copy(fontWeight = FontWeight.Bold),
-        bodyLarge = b.bodyLarge.m(), bodyMedium = b.bodyMedium.m(), bodySmall = b.bodySmall.m(),
-        labelLarge = b.labelLarge.m().copy(fontWeight = FontWeight.Bold),
-        labelMedium = b.labelMedium.m().copy(fontWeight = FontWeight.Bold),
-        labelSmall = b.labelSmall.m(),
+        displayLarge = b.displayLarge.inter(), displayMedium = b.displayMedium.inter(), displaySmall = b.displaySmall.inter(),
+        headlineLarge = b.headlineLarge.inter(), headlineMedium = b.headlineMedium.inter(), headlineSmall = b.headlineSmall.inter(),
+        titleLarge = Ty.title, titleMedium = Ty.headline, titleSmall = Ty.label,
+        bodyLarge = Ty.body, bodyMedium = Ty.bodySmall, bodySmall = Ty.caption,
+        labelLarge = Ty.button, labelMedium = Ty.label, labelSmall = Ty.caption,
     )
 }
 
@@ -128,7 +150,7 @@ private fun Palette.scheme(): ColorScheme {
         surfaceVariant = surface2, onSurfaceVariant = sub,
         surfaceContainerLowest = bg, surfaceContainerLow = surface, surfaceContainer = surface,
         surfaceContainerHigh = surface, surfaceContainerHighest = surface2,
-        outline = sub, outlineVariant = surface2,
+        outline = sub, outlineVariant = line,
         error = warnText, onError = warnBg, errorContainer = warnBg, onErrorContainer = warnText,
         inverseSurface = text, inverseOnSurface = bg, inversePrimary = accentText,
     )
@@ -152,8 +174,8 @@ fun QuietTheme(themeId: String, followSystem: Boolean, content: @Composable () -
             colorScheme = p.scheme(),
             typography = AppTypography,
             shapes = Shapes(
-                extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(20.dp),
-                large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(32.dp),
+                extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp),
+                large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp),
             ),
             content = content,
         )

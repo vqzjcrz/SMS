@@ -10,31 +10,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.GppGood
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,28 +55,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.vqzjcrz.quietsms.spam.Protection
 import com.vqzjcrz.quietsms.ui.AppViewModel
 import com.vqzjcrz.quietsms.ui.ConversationUi
 import com.vqzjcrz.quietsms.ui.Screen
 import com.vqzjcrz.quietsms.ui.theme.LocalPalette
-import com.vqzjcrz.quietsms.ui.theme.Manrope
-
-private enum class InboxTab { PEOPLE, ALERTS }
+import com.vqzjcrz.quietsms.ui.theme.Ty
 
 @Composable
 fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
     val p = LocalPalette.current
     var query by remember { mutableStateOf("") }
-    var tab by rememberSaveable { mutableStateOf(InboxTab.PEOPLE) }
+    var tab by rememberSaveable { mutableStateOf(0) } // 0 = People, 1 = Alerts
     var confirmDelete by remember { mutableStateOf<ConversationUi?>(null) }
     val people = vm.conversations.filterNot { it.automated }
         .sortedWith(
@@ -95,70 +89,54 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             Row(
-                Modifier.navigationBarsPadding().height(58.dp).shadow(10.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
-                    .background(p.accent).clickable(role = Role.Button) { vm.push(Screen.NewMessage()) }.padding(start = 18.dp, end = 22.dp),
+                Modifier.navigationBarsPadding().height(56.dp).shadow(4.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
+                    .background(p.accentContainer).clickable(role = Role.Button) { vm.push(Screen.NewMessage()) }
+                    .padding(start = 16.dp, end = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Edit, contentDescription = null, tint = p.onAccent, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("New chat", color = p.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Outlined.Edit, contentDescription = null, tint = p.onAccentContainer, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("New chat", style = Ty.button.copy(fontSize = Ty.body.fontSize, fontWeight = FontWeight.SemiBold), color = p.onAccentContainer)
             }
         },
     ) { padding ->
-        val list = (if (query.isBlank()) (if (tab == InboxTab.PEOPLE) people else alerts) else people + alerts).let { l ->
+        val list = (if (query.isBlank()) (if (tab == 0) people else alerts) else people + alerts).let { l ->
             if (query.isBlank()) l else {
                 val q = query.trim().lowercase()
-                l.filter { it.title.lowercase().contains(q) || it.c.snippet.lowercase().contains(q) || it.c.participants.any { p -> p.contains(q) } }
+                l.filter { c -> c.title.lowercase().contains(q) || c.c.snippet.lowercase().contains(q) || c.c.participants.any { it.contains(q) } }
             }
         }
         Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 110.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                 item("header") {
                     Row(
-                        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Messages", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp, color = p.text, modifier = Modifier.weight(1f))
+                        Text("Messages", style = Ty.display, color = p.text, modifier = Modifier.weight(1f))
                         RoundButton(Icons.Outlined.Shield, "Spam protection", { vm.push(Screen.Protection) }, badge = vm.spamUnseen > 0)
-                        RoundButton(Icons.Filled.Settings, "Settings", { vm.push(Screen.Settings) })
+                        RoundButton(Icons.Outlined.Settings, "Settings", { vm.push(Screen.Settings) })
                     }
                 }
                 item("search") {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).height(48.dp).clip(RoundedCornerShape(24.dp))
-                            .background(p.surface2).padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.Search, contentDescription = null, tint = p.sub, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Box(Modifier.weight(1f)) {
-                            if (query.isEmpty()) Text("Search conversations", color = p.sub, fontSize = 15.sp)
-                            BasicTextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                singleLine = true,
-                                textStyle = TextStyle(color = p.text, fontSize = 15.sp, fontFamily = Manrope),
-                                cursorBrush = SolidColor(p.accent),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (query.isNotEmpty()) {
-                            Icon(
-                                Icons.Filled.Close, contentDescription = "Clear search", tint = p.sub,
-                                modifier = Modifier.size(20.dp).clip(CircleShape).clickable(role = Role.Button) { query = "" },
-                            )
-                        }
-                    }
+                    PillField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = "Search",
+                        leading = Icons.Outlined.Search,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                        trailing = if (query.isNotEmpty()) {
+                            { RoundButton(Icons.Filled.Close, "Clear search", { query = "" }, size = 40.dp) }
+                        } else null,
+                    )
                 }
-                item("filters") {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { FilterPill(if (peopleUnread > 0) "People · $peopleUnread" else "People", tab == InboxTab.PEOPLE) { tab = InboxTab.PEOPLE } }
-                        item { FilterPill(if (alertsUnread > 0) "Alerts · $alertsUnread" else "Alerts", tab == InboxTab.ALERTS) { tab = InboxTab.ALERTS } }
-                    }
+                item("tabs") {
+                    Spacer(Modifier.height(8.dp))
+                    UnderlineTabs(listOf("People" to peopleUnread, "Alerts" to alertsUnread), tab) { tab = it }
+                    Spacer(Modifier.height(4.dp))
                 }
-                if (query.isBlank() && tab == InboxTab.PEOPLE) {
-                    item("spam-card") { SpamSummaryCard(vm) }
+                if (query.isBlank() && tab == 0) {
+                    item("spam-row") { SpamNotice(vm) }
                     vm.selfSuggestion?.let { s ->
                         item("self") {
                             Banner(
@@ -186,18 +164,20 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                 }
                 if (!vm.loaded) {
                     item("loading") {
-                        Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = p.accent) }
+                        Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(28.dp), color = p.accent, strokeWidth = 2.5.dp)
+                        }
                     }
                 } else if (list.isEmpty()) {
                     item("empty") {
                         Text(
                             when {
                                 query.isNotBlank() -> "No matches"
-                                tab == InboxTab.ALERTS -> "Codes and alerts from short numbers and services show up here"
+                                tab == 1 -> "Codes and alerts from short numbers and services show up here."
                                 else -> "No conversations yet"
                             },
-                            color = p.sub, fontSize = 15.sp,
-                            modifier = Modifier.fillMaxWidth().padding(48.dp),
+                            style = Ty.bodySmall, color = p.sub,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
                         )
                     }
                 }
@@ -228,25 +208,29 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
     }
 }
 
+/** One quiet line about spam protection, only when there's something to say. */
 @Composable
-private fun SpamSummaryCard(vm: AppViewModel) {
+private fun SpamNotice(vm: AppViewModel) {
     val p = LocalPalette.current
     val off = vm.protection == Protection.OFF
     if (!off && vm.blockedThisWeek == 0) return
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp).clip(RoundedCornerShape(18.dp))
-            .background(if (off) p.warnBg else p.chip).clickable(role = Role.Button) { vm.push(Screen.Protection) }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { vm.push(Screen.Protection) }
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val fg = if (off) p.warnText else p.chipText
-        Icon(Icons.Outlined.Shield, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(12.dp))
+        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                if (off) Icons.Outlined.Shield else Icons.Outlined.GppGood, contentDescription = null,
+                tint = if (off) p.warnText else p.sub, modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(16.dp))
         Text(
             if (off) "Spam protection is off" else "${vm.blockedThisWeek} spam text${if (vm.blockedThisWeek == 1) "" else "s"} blocked this week",
-            color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
+            style = Ty.bodySmall, color = if (off) p.warnText else p.sub, modifier = Modifier.weight(1f),
         )
-        Text(if (off) "Turn on" else "Review", color = fg, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+        Text(if (off) "Turn on" else "Review", style = Ty.button, color = p.accentText)
     }
 }
 
@@ -265,58 +249,51 @@ private fun ConversationRow(
     val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val c = conv.c
-    Box(Modifier.padding(horizontal = 8.dp)) {
+    Box {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            Modifier.fillMaxWidth().heightIn(min = 72.dp)
                 .combinedClickable(onClick = onClick, onLongClick = { menu = true })
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Avatar(conv.title, c.key, conv.photo, c.isGroup)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        conv.title, color = p.text, fontSize = 16.sp,
-                        fontWeight = if (c.unread) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        conv.title, style = if (c.unread) Ty.headline else Ty.item, color = p.text,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
-                    if (c.muted) Icon(Icons.Filled.NotificationsOff, contentDescription = "Muted", tint = p.sub, modifier = Modifier.padding(start = 6.dp).size(14.dp))
+                    if (c.muted) Icon(Icons.Filled.NotificationsOff, contentDescription = "Muted", tint = p.sub, modifier = Modifier.padding(start = 8.dp).size(16.dp))
+                    if (c.pinned) Icon(Icons.Filled.PushPin, contentDescription = "Pinned", tint = p.sub, modifier = Modifier.padding(start = 8.dp).size(16.dp))
                     Text(
-                        formatListTime(ctx, c.date), fontSize = 12.sp,
-                        fontWeight = if (c.unread) FontWeight.Bold else FontWeight.Medium,
+                        formatListTime(ctx, c.date),
+                        style = if (c.unread) Ty.caption.copy(fontWeight = FontWeight.SemiBold) else Ty.caption,
                         color = if (c.unread) p.accentText else p.sub,
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     Text(
-                        c.snippet.ifBlank { "Multimedia message" },
-                        color = if (c.unread) p.text else p.sub, fontSize = 14.sp,
-                        fontWeight = if (c.unread) FontWeight.SemiBold else FontWeight.Normal,
+                        c.snippet.ifBlank { "Multimedia message" }, style = Ty.bodySmall,
+                        color = if (c.unread) p.text else p.sub,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
                     if (c.unread) {
-                        Box(
-                            Modifier.padding(start = 8.dp).defaultMinSize(minWidth = 20.dp).height(20.dp).clip(RoundedCornerShape(10.dp))
-                                .background(p.accent).padding(horizontal = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(if (c.unreadCount > 0) c.unreadCount.toString() else "", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                        }
+                        Spacer(Modifier.width(12.dp))
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(p.accent))
                     }
-                    if (c.pinned) Icon(Icons.Filled.PushPin, contentDescription = "Pinned", tint = p.sub, modifier = Modifier.padding(start = 8.dp).size(16.dp))
                 }
                 conv.otp?.let { code ->
                     Row(
-                        Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(p.chip)
+                        Modifier.padding(top = 8.dp).height(32.dp).clip(RoundedCornerShape(8.dp)).background(p.accentContainer)
                             .clickable(role = Role.Button, onClickLabel = "Copy code $code") { onCopyCode(code) }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = p.chipText, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, tint = p.onAccentContainer, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Copy $code", color = p.chipText, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
+                        Text("Copy $code", style = Ty.label, color = p.onAccentContainer)
                     }
                 }
             }
