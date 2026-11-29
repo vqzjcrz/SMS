@@ -21,7 +21,7 @@ App ID: `com.vqzjcrz.quietsms`. Needs Android 10 or newer.
 
 ### Inbox
 
-- **People** tab (default): pinned chats, then chats with your contacts and group chats, then everyone else, newest first.
+- **People** tab (default): **Pinned** chats first, then **Favorites**, then chats with your contacts and group chats, then everyone else, newest first. Long-press a chat (or use its ⋮ menu) to pin it or add it to favorites.
 - **Alerts** tab: short codes (like `72975`), named senders (like `CHASE`) and toll-free numbers. Unread counts on both tabs. A sender saved in your contacts always stays in People.
 - **Copy code**: when an alert has a one-time code, its row shows **Copy 482913**. Notifications get the same button, which copies the code, marks the text read and clears the notification.
 - Search across both tabs; long-press a chat to pin, mute, mark read or delete.
