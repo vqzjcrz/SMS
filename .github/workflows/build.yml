@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.QUIETSMS_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/quietsms.jks"
+            echo "QUIETSMS_KEYSTORE=$RUNNER_TEMP/quietsms.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::QUIETSMS_KEYSTORE_B64 not set; release APK will be signed with a throwaway debug key and won't install over previous builds."
+          fi
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon testReleaseUnitTest
+
+      - name: Build release APK
+        env:
+          QUIETSMS_KEYSTORE_PASSWORD: ${{ secrets.QUIETSMS_KEYSTORE_PASSWORD }}
+          QUIETSMS_KEY_ALIAS: ${{ secrets.QUIETSMS_KEY_ALIAS }}
+          QUIETSMS_KEY_PASSWORD: ${{ secrets.QUIETSMS_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk "QuietSMS-1.0.${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuietSMS-1.0.${{ github.run_number }}
+          path: QuietSMS-1.0.${{ github.run_number }}.apk

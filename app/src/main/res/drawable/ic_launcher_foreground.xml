@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- chat bubble -->
+    <path android:fillColor="@color/icon_fg" android:pathData="M36,32h36a10,10 0,0 1,10 10v20a10,10 0,0 1,-10 10H50l-12,10v-10h-2a10,10 0,0 1,-10 -10V42a10,10 0,0 1,10 -10z"/>
+    <!-- shield -->
+    <path android:fillColor="@color/icon_bg" android:pathData="M54,38l12,4.5v8.5c0,7 -5,12.6 -12,14 -7,-1.4 -12,-7 -12,-14v-8.5z"/>
+    <!-- check -->
+    <path android:fillColor="#00000000" android:strokeColor="@color/icon_fg" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M48.5,51.5l4,4l7.5,-8"/>
+</vector>
