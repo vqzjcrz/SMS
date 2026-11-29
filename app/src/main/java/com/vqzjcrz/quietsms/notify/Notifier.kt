@@ -13,6 +13,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import com.vqzjcrz.quietsms.R
 import com.vqzjcrz.quietsms.core.Bg
+import com.vqzjcrz.quietsms.core.Otp
 import com.vqzjcrz.quietsms.data.Contacts
 import com.vqzjcrz.quietsms.data.Message
 import com.vqzjcrz.quietsms.data.MsgStatus
@@ -39,6 +40,7 @@ object Notifier {
     const val EXTRA_PARTICIPANTS = "participants"
     const val EXTRA_THREADS = "threads"
     const val KEY_REPLY = "reply"
+    const val EXTRA_CODE = "code"
 
     private const val ID_SPAM = 0x5157
     private const val ID_FAILED = 0x5158
@@ -123,7 +125,17 @@ object Notifier {
         val read = Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_check), "Mark read", readPi)
             .setSemanticAction(Notification.Action.SEMANTIC_ACTION_MARK_AS_READ)
             .build()
-        val n = Notification.Builder(context, CH_MESSAGES)
+        // One-tap copy for verification codes (copies, marks read and clears the notification).
+        val code = Otp.find(preview(unread.last()))
+        val copy = code?.let {
+            val copyPi = PendingIntent.getBroadcast(
+                context, idFor(key) + 2,
+                Intent(base).setAction(NotificationActionReceiver.ACTION_COPY_CODE).putExtra(EXTRA_CODE, it),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_copy), "Copy $it", copyPi).build()
+        }
+        val builder = Notification.Builder(context, CH_MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
             .setStyle(style)
             .setContentTitle(title)
@@ -132,10 +144,9 @@ object Notifier {
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_MESSAGE)
             .setNumber(unread.size)
-            .addAction(reply)
-            .addAction(read)
-            .build()
-        post(context, idFor(key), n)
+        if (copy != null) builder.addAction(copy)
+        builder.addAction(reply).addAction(read)
+        post(context, idFor(key), builder.build())
     }
 
     fun spamBlocked(context: Context, sender: String, reason: String) {
@@ -204,6 +215,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val participants = intent.getStringArrayListExtra(Notifier.EXTRA_PARTICIPANTS)?.toList().orEmpty()
         val threads = intent.getLongArrayExtra(Notifier.EXTRA_THREADS)?.toList().orEmpty()
         val replyText = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Notifier.KEY_REPLY)?.toString()
+        if (intent.action == ACTION_COPY_CODE) {
+            intent.getStringExtra(Notifier.EXTRA_CODE)?.let { code ->
+                context.getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("code", code))
+            }
+        }
         val app = context.applicationContext
         val pending = goAsync()
         Bg.run {
@@ -222,5 +239,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_REPLY = "com.vqzjcrz.quietsms.REPLY"
         const val ACTION_MARK_READ = "com.vqzjcrz.quietsms.MARK_READ"
+        const val ACTION_COPY_CODE = "com.vqzjcrz.quietsms.COPY_CODE"
     }
 }
