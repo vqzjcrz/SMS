@@ -461,6 +461,40 @@ object SmsStore {
         context.contentResolver.update(uri, v, null, null)
     }
 
+    /** Marks the newest received message in these threads unread, so the chat shows as unread again. */
+    fun markUnread(context: Context, threadIds: List<Long>) {
+        if (threadIds.isEmpty()) return
+        val cr = context.contentResolver
+        val inThreads = "thread_id IN (${threadIds.joinToString(",")})"
+        var best: android.net.Uri? = null
+        var bestDate = Long.MIN_VALUE
+        try {
+            cr.query(Telephony.Sms.CONTENT_URI, arrayOf("_id", "date"), "$inThreads AND type = 1", null, "date DESC LIMIT 1")?.use { c ->
+                if (c.moveToFirst() && c.getLong(1) > bestDate) {
+                    bestDate = c.getLong(1); best = ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, c.getLong(0))
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("QuietSMS", "unread lookup (sms) failed", e)
+        }
+        try {
+            cr.query(Telephony.Mms.CONTENT_URI, arrayOf("_id", "date"), "$inThreads AND msg_box = 1", null, "date DESC LIMIT 1")?.use { c ->
+                // MMS dates are in seconds.
+                if (c.moveToFirst() && c.getLong(1) * 1000 > bestDate) {
+                    bestDate = c.getLong(1) * 1000; best = ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, c.getLong(0))
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("QuietSMS", "unread lookup (mms) failed", e)
+        }
+        val target = best ?: return
+        try {
+            cr.update(target, ContentValues().apply { put("read", 0) }, null, null)
+        } catch (e: Exception) {
+            android.util.Log.w("QuietSMS", "mark-unread failed for $target", e)
+        }
+    }
+
     /** Marks every message in these threads read. Falls back to one-by-one updates if a bulk update is refused. */
     fun markRead(context: Context, threadIds: List<Long>) {
         if (threadIds.isEmpty()) return

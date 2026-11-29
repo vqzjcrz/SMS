@@ -65,6 +65,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
+import androidx.compose.material.icons.outlined.MarkChatUnread
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +85,7 @@ import com.vqzjcrz.quietsms.ui.theme.Ty
 fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
     val p = LocalPalette.current
     var query by remember { mutableStateOf("") }
-    var tab by rememberSaveable { mutableStateOf(0) } // 0 = People, 1 = Alerts
+    var tab by rememberSaveable { mutableStateOf(0) } // 0 = People, 1 = Unread, 2 = Alerts
     var confirmDelete by remember { mutableStateOf<ConversationUi?>(null) }
     // People: pinned, then favorites, then contacts and groups, then everyone else.
     val peopleAll = vm.conversations.filterNot { it.automated }
@@ -105,6 +109,8 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
         .sortedWith(compareByDescending<ConversationUi> { it.c.pinned }.thenByDescending { it.c.date })
     val peopleUnread = people.count { it.c.unread }
     val alertsUnread = alerts.count { it.c.unread }
+    // Unread: every unread chat, people and alerts together, newest first.
+    val unread = vm.conversations.filter { it.c.unread }.sortedByDescending { it.c.date }
 
     Scaffold(
         containerColor = p.bg,
@@ -122,7 +128,7 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
             }
         },
     ) { padding ->
-        val list = (if (query.isBlank()) (if (tab == 0) people else alerts) else people + alerts).let { l ->
+        val list = (if (query.isBlank()) (when (tab) { 0 -> people; 1 -> unread; else -> alerts }) else people + alerts).let { l ->
             if (query.isBlank()) l else {
                 val q = query.trim().lowercase()
                 l.filter { c -> c.title.lowercase().contains(q) || c.c.snippet.lowercase().contains(q) || c.c.participants.any { it.contains(q) } }
@@ -154,7 +160,7 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                 }
                 item("tabs") {
                     Spacer(Modifier.height(8.dp))
-                    UnderlineTabs(listOf("People" to peopleUnread, "Alerts" to alertsUnread), tab) { tab = it }
+                    UnderlineTabs(listOf("People" to peopleUnread, "Unread" to unread.size, "Alerts" to alertsUnread), tab) { tab = it }
                     Spacer(Modifier.height(4.dp))
                 }
                 if (query.isBlank() && tab == 0) {
@@ -195,7 +201,8 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                         Text(
                             when {
                                 query.isNotBlank() -> "No matches"
-                                tab == 1 -> "Codes and alerts from short numbers and services show up here."
+                                tab == 1 -> "You're all caught up."
+                                tab == 2 -> "Codes and alerts from short numbers and services show up here."
                                 else -> "No conversations yet"
                             },
                             style = Ty.bodySmall, color = p.sub,
@@ -231,8 +238,10 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                                 d != null && !d.moved && openMenu
                             },
                         )
-                        Box(if (dragging) Modifier.zIndex(1f) else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) {
-                            ConversationItem(vm, conv, reorder) { confirmDelete = conv }
+                        Box(if (dragging) Modifier.zIndex(1f) else Modifier.animateItem()) {
+                            SwipeToRead(conv, enabled = drag == null, onToggle = { vm.setRead(conv.c, read = conv.c.unread) }) {
+                                ConversationItem(vm, conv, reorder) { confirmDelete = conv }
+                            }
                         }
                     }
                 }
@@ -249,6 +258,53 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
             confirmButton = { TextButton(onClick = { vm.deleteConversation(c.c); confirmDelete = null }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
         )
+    }
+}
+
+/** Swipe a chat either way to mark it read (or unread again if it's already read). */
+@Composable
+private fun SwipeToRead(conv: ConversationUi, enabled: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
+    val p = LocalPalette.current
+    val haptics = LocalHapticFeedback.current
+    val toggle by rememberUpdatedState(onToggle)
+    var lastFired by remember { mutableStateOf(0L) }
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = { v ->
+            if (v != SwipeToDismissBoxValue.Settled) {
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - lastFired > 600) {
+                    lastFired = now
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    toggle()
+                }
+            }
+            false // always spring back; the row stays in the list
+        },
+        positionalThreshold = { it * 0.3f },
+    )
+    val unread = conv.c.unread
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = enabled,
+        enableDismissFromEndToStart = enabled,
+        backgroundContent = {
+            val dir = state.dismissDirection
+            if (dir == SwipeToDismissBoxValue.Settled) return@SwipeToDismissBox
+            Row(
+                Modifier.fillMaxSize().background(p.accentContainer).padding(horizontal = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (dir == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End,
+            ) {
+                Icon(
+                    if (unread) Icons.Filled.DoneAll else Icons.Outlined.MarkChatUnread, contentDescription = null,
+                    tint = p.onAccentContainer, modifier = Modifier.size(24.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(if (unread) "Mark read" else "Mark unread", style = Ty.label, color = p.onAccentContainer)
+            }
+        },
+    ) {
+        Box(Modifier.background(p.bg)) { content() }
     }
 }
 
@@ -288,7 +344,7 @@ private fun ConversationItem(vm: AppViewModel, conv: ConversationUi, reorder: Re
         onPin = { vm.togglePin(conv.c.key) },
         onFavorite = if (conv.automated) null else ({ vm.toggleFavorite(conv.c.key) }),
         onMute = { vm.toggleMute(conv.c.key) },
-        onRead = { vm.markRead(conv.c) },
+        onRead = { vm.setRead(conv.c, read = conv.c.unread) },
         onDelete = onDelete,
     )
 }
@@ -431,9 +487,9 @@ private fun ConversationRow(
                 leadingIcon = { Icon(Icons.Filled.NotificationsOff, contentDescription = null) },
                 onClick = { menu = false; onMute() },
             )
-            if (c.unread) DropdownMenuItem(
-                text = { Text("Mark as read") },
-                leadingIcon = { Icon(Icons.Filled.DoneAll, contentDescription = null) },
+            DropdownMenuItem(
+                text = { Text(if (c.unread) "Mark as read" else "Mark as unread") },
+                leadingIcon = { Icon(if (c.unread) Icons.Filled.DoneAll else Icons.Outlined.MarkChatUnread, contentDescription = null) },
                 onClick = { menu = false; onRead() },
             )
             DropdownMenuItem(

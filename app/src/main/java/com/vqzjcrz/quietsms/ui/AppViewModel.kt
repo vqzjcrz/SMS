@@ -288,8 +288,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun markRead(c: Conversation) {
-        viewModelScope.launch(Dispatchers.IO) { SmsStore.markRead(ctx, c.threadIds); Notifier.cancel(ctx, c.key) }
+    fun markRead(c: Conversation) = setRead(c, true)
+
+    /** Mark a whole chat read or unread. The list updates right away; the provider catches up behind it. */
+    fun setRead(c: Conversation, read: Boolean) {
+        conversations = conversations.map {
+            if (it.c.key != c.key) it
+            else it.copy(c = it.c.copy(unread = !read, unreadCount = if (read) 0 else maxOf(1, it.c.unreadCount)))
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            if (read) {
+                SmsStore.markRead(ctx, c.threadIds)
+                Notifier.cancel(ctx, c.key)
+            } else {
+                SmsStore.markUnread(ctx, c.threadIds)
+            }
+        }
     }
 
     fun togglePin(key: String) {
