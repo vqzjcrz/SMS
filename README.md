@@ -19,9 +19,25 @@ Kotlin + Jetpack Compose · Android 10+ · no INTERNET permission
 
 ## Building
 
-GitHub Actions (`.github/workflows/build.yml`) runs the unit tests and builds a release APK on every push to `main`. The APK is under **Actions → the run → Artifacts**.
+GitHub Actions (`.github/workflows/build.yml`) runs the unit tests and builds the release APK on every push to `main`. Download it from **Actions → latest run → Artifacts**.
 
-For signed builds that update in place, add the repository secrets `QUIETSMS_KEYSTORE_B64`, `QUIETSMS_KEYSTORE_PASSWORD`, `QUIETSMS_KEY_ALIAS` and `QUIETSMS_KEY_PASSWORD`. Without them, each build is signed with a throwaway key. **Never commit the keystore; this repo is public.**
+### Signing on your phone with Termux (default)
+
+With no signing secrets set, the build produces `QuietSMS-<version>-unsigned.apk`, with `sign-termux.sh` alongside it in the artifact zip.
+
+One-time setup:
+1. Copy `quietsms-release.jks` to `Internal storage/QuietSMS/` on your phone.
+2. In Termux, run `termux-setup-storage`, then get the script: `curl -LO https://raw.githubusercontent.com/vqzjcrz/SMS/main/scripts/sign-termux.sh`
+
+Each build:
+1. Download the artifact zip to Downloads.
+2. In Termux, run `bash sign-termux.sh`.
+
+The script installs `apksigner` if it's missing, finds the newest QuietSMS download, signs it with your key (asking for the key password), saves `QuietSMS-<version>-signed.apk` to Downloads, and opens the installer. Termux needs permission to install apps the first time.
+
+### Signing in CI (optional)
+
+If you add the repository secrets `QUIETSMS_KEYSTORE_B64`, `QUIETSMS_KEYSTORE_PASSWORD`, `QUIETSMS_KEY_ALIAS` and `QUIETSMS_KEY_PASSWORD`, the artifact is a ready-to-install signed APK instead. **Never commit the keystore; this repo is public.**
 
 Local build: `./gradlew testReleaseUnitTest assembleRelease`
 

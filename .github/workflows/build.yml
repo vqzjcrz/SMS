@@ -27,7 +27,7 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/quietsms.jks"
             echo "QUIETSMS_KEYSTORE=$RUNNER_TEMP/quietsms.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::QUIETSMS_KEYSTORE_B64 not set; release APK will be signed with a throwaway debug key and won't install over previous builds."
+            echo "No signing secrets set: building an UNSIGNED APK. Sign it on your phone with scripts/sign-termux.sh."
           fi
 
       - name: Unit tests
@@ -40,10 +40,19 @@ jobs:
           QUIETSMS_KEY_PASSWORD: ${{ secrets.QUIETSMS_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk "QuietSMS-1.0.${{ github.run_number }}.apk"
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          V="1.0.${{ github.run_number }}"
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk "out/QuietSMS-$V.apk"
+          else
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "out/QuietSMS-$V-unsigned.apk"
+            cp scripts/sign-termux.sh out/
+          fi
+          ls -la out
 
       - uses: actions/upload-artifact@v4
         with:
           name: QuietSMS-1.0.${{ github.run_number }}
-          path: QuietSMS-1.0.${{ github.run_number }}.apk
+          path: out/*

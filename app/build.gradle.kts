@@ -5,7 +5,8 @@ plugins {
 }
 
 // Release signing comes from environment variables (set by GitHub Actions from
-// repository secrets). Without them the release build falls back to the debug key.
+// repository secrets). Without them the release APK is left unsigned so you can
+// sign it yourself (see scripts/sign-termux.sh).
 val keystoreFile = System.getenv("QUIETSMS_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
 val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
@@ -37,7 +38,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = if (keystoreFile != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            signingConfig = if (keystoreFile != null) signingConfigs.getByName("release") else null
         }
     }
 
