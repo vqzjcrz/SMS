@@ -19,13 +19,24 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode signing key
+      - name: Set up signing key
         env:
-          KEYSTORE_B64: ${{ secrets.QUIETSMS_KEYSTORE_B64 }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/quietsms.jks"
-            echo "QUIETSMS_KEYSTORE=$RUNNER_TEMP/quietsms.jks" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/quietsms.keystore"
+            if [ -z "$KEY_ALIAS" ]; then
+              KEY_ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/quietsms.keystore" -storepass "$KEYSTORE_PASSWORD" 2>/dev/null | awk -F, '/PrivateKeyEntry/ {print $1; exit}')
+            fi
+            {
+              echo "QUIETSMS_KEYSTORE=$RUNNER_TEMP/quietsms.keystore"
+              echo "QUIETSMS_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "QUIETSMS_KEY_ALIAS=$KEY_ALIAS"
+              echo "QUIETSMS_KEY_PASSWORD=$KEYSTORE_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Signing with key alias '$KEY_ALIAS'."
           else
             echo "No signing secrets set: building an UNSIGNED APK. Sign it on your phone with scripts/sign-termux.sh."
           fi
@@ -34,10 +45,6 @@ jobs:
         run: ./gradlew --no-daemon testReleaseUnitTest
 
       - name: Build release APK
-        env:
-          QUIETSMS_KEYSTORE_PASSWORD: ${{ secrets.QUIETSMS_KEYSTORE_PASSWORD }}
-          QUIETSMS_KEY_ALIAS: ${{ secrets.QUIETSMS_KEY_ALIAS }}
-          QUIETSMS_KEY_PASSWORD: ${{ secrets.QUIETSMS_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Collect APK

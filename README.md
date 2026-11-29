@@ -21,23 +21,20 @@ Kotlin + Jetpack Compose · Android 10+ · no INTERNET permission
 
 GitHub Actions (`.github/workflows/build.yml`) runs the unit tests and builds the release APK on every push to `main`. Download it from **Actions → latest run → Artifacts**.
 
-### Signing on your phone with Termux (default)
+### Signing in CI (same setup as Switchboard)
 
-With no signing secrets set, the build produces `QuietSMS-<version>-unsigned.apk`, with `sign-termux.sh` alongside it in the artifact zip.
+Store your key as repository secrets once, and every build comes out signed and installs as an update. In Termux (with `gh` logged in):
 
-One-time setup:
-1. Copy `quietsms-release.jks` to `Internal storage/QuietSMS/` on your phone.
-2. In Termux, run `termux-setup-storage`, then get the script: `curl -LO https://raw.githubusercontent.com/vqzjcrz/SMS/main/scripts/sign-termux.sh`
+```bash
+gh secret set KEYSTORE_BASE64 --repo vqzjcrz/SMS < <(base64 -w0 ~/path/to/your.keystore)
+gh secret set KEYSTORE_PASSWORD --repo vqzjcrz/SMS
+```
 
-Each build:
-1. Download the artifact zip to Downloads.
-2. In Termux, run `bash sign-termux.sh`.
+Any `.p12` or `.jks` key works, including the one Switchboard uses. The key alias is detected automatically; set a `KEY_ALIAS` secret only if the keystore holds more than one key. **Never commit the keystore; this repo is public.**
 
-The script installs `apksigner` if it's missing, finds the newest QuietSMS download, signs it with your key (asking for the key password), saves `QuietSMS-<version>-signed.apk` to Downloads, and opens the installer. Termux needs permission to install apps the first time.
+### Signing on your phone instead
 
-### Signing in CI (optional)
-
-If you add the repository secrets `QUIETSMS_KEYSTORE_B64`, `QUIETSMS_KEYSTORE_PASSWORD`, `QUIETSMS_KEY_ALIAS` and `QUIETSMS_KEY_PASSWORD`, the artifact is a ready-to-install signed APK instead. **Never commit the keystore; this repo is public.**
+With no secrets set, the build produces `QuietSMS-<version>-unsigned.apk` plus `sign-termux.sh`. Put your key at `Internal storage/QuietSMS/quietsms-release.jks`, download the artifact zip, and run `bash sign-termux.sh` in Termux. It signs the APK and opens the installer.
 
 Local build: `./gradlew testReleaseUnitTest assembleRelease`
 
