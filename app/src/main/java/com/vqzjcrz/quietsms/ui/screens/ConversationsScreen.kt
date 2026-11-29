@@ -57,6 +57,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -77,8 +85,19 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
     var confirmDelete by remember { mutableStateOf<ConversationUi?>(null) }
     // People: pinned, then favorites, then contacts and groups, then everyone else.
     val peopleAll = vm.conversations.filterNot { it.automated }
-    val pinned = peopleAll.filter { it.c.pinned }.sortedByDescending { it.c.date }
-    val favorites = peopleAll.filter { it.c.favorite && !it.c.pinned }.sortedByDescending { it.c.date }
+    var drag by remember { mutableStateOf<DragState?>(null) }
+    // Your own order first; newly pinned/favorited chats go on top until you move them.
+    fun ordered(list: List<ConversationUi>, order: List<String>, favorites: Boolean): List<ConversationUi> {
+        val d = drag
+        if (d != null && d.favorites == favorites) {
+            val byKey = list.associateBy { it.c.key }
+            return d.keys.mapNotNull { byKey[it] } + list.filter { it.c.key !in d.keys }
+        }
+        val rank = order.withIndex().associate { it.value to it.index }
+        return list.sortedWith(compareBy<ConversationUi> { rank[it.c.key] ?: -1 }.thenByDescending { it.c.date })
+    }
+    val pinned = ordered(peopleAll.filter { it.c.pinned }, vm.pinnedOrder, favorites = false)
+    val favorites = ordered(peopleAll.filter { it.c.favorite && !it.c.pinned }, vm.favoritesOrder, favorites = true)
     val others = peopleAll.filter { !it.c.pinned && !it.c.favorite }
         .sortedWith(compareByDescending<ConversationUi> { it.hasContact || it.c.isGroup }.thenByDescending { it.c.date })
     val people = pinned + favorites + others
@@ -194,7 +213,28 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                     if (header.isNotEmpty()) {
                         item("header-$header") { SectionLabel(header) }
                     }
-                    items(convs, key = { it.c.key }) { conv -> ConversationItem(vm, conv) { confirmDelete = conv } }
+                    val reorderable = header == "Pinned" || header == "Favorites"
+                    val isFav = header == "Favorites"
+                    items(convs, key = { it.c.key }) { conv ->
+                        val dragging = drag?.key == conv.c.key
+                        val reorder = if (!reorderable) null else Reorder(
+                            dragging = dragging,
+                            offset = if (dragging) drag?.offset ?: 0f else 0f,
+                            onStart = { drag = DragState(isFav, convs.map { it.c.key }, conv.c.key, 0f, false) },
+                            onDrag = { dy, rowPx ->
+                                drag = drag?.let { d -> step(d, dy, rowPx) }
+                            },
+                            onEnd = { openMenu ->
+                                val d = drag
+                                drag = null
+                                if (d != null && d.moved) vm.saveOrder(d.favorites, d.keys)
+                                d != null && !d.moved && openMenu
+                            },
+                        )
+                        Box(if (dragging) Modifier.zIndex(1f) else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) {
+                            ConversationItem(vm, conv, reorder) { confirmDelete = conv }
+                        }
+                    }
                 }
             }
             vm.busy?.let { BusyOverlay(it) }
@@ -212,10 +252,37 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
     }
 }
 
+/** Live state of a press-and-drag reorder in the Pinned or Favorites section. */
+private data class DragState(val favorites: Boolean, val keys: List<String>, val key: String, val offset: Float, val moved: Boolean)
+
+/** Move the dragged row; swap with a neighbour once it's dragged past half a row. */
+private fun step(d: DragState, dy: Float, rowPx: Float): DragState {
+    var offset = d.offset + dy
+    val keys = d.keys.toMutableList()
+    var i = keys.indexOf(d.key)
+    while (offset > rowPx / 2 && i < keys.lastIndex) {
+        java.util.Collections.swap(keys, i, i + 1); i++; offset -= rowPx
+    }
+    while (offset < -rowPx / 2 && i > 0) {
+        java.util.Collections.swap(keys, i, i - 1); i--; offset += rowPx
+    }
+    return d.copy(keys = keys, offset = offset, moved = d.moved || kotlin.math.abs(d.offset + dy) > 12f || keys != d.keys)
+}
+
+private class Reorder(
+    val dragging: Boolean,
+    val offset: Float,
+    val onStart: () -> Unit,
+    val onDrag: (dy: Float, rowPx: Float) -> Unit,
+    /** Returns true when the press didn't move, so the row should open its menu instead. */
+    val onEnd: (openMenu: Boolean) -> Boolean,
+)
+
 @Composable
-private fun ConversationItem(vm: AppViewModel, conv: ConversationUi, onDelete: () -> Unit) {
+private fun ConversationItem(vm: AppViewModel, conv: ConversationUi, reorder: Reorder?, onDelete: () -> Unit) {
     ConversationRow(
         conv,
+        reorder = reorder,
         onCopyCode = { vm.copyCode(it) },
         onClick = { vm.push(Screen.Thread(conv.c.key, conv.c.participants)) },
         onPin = { vm.togglePin(conv.c.key) },
@@ -256,6 +323,7 @@ private fun SpamNotice(vm: AppViewModel) {
 @Composable
 private fun ConversationRow(
     conv: ConversationUi,
+    reorder: Reorder?,
     onCopyCode: (String) -> Unit,
     onClick: () -> Unit,
     onPin: () -> Unit,
@@ -268,10 +336,39 @@ private fun ConversationRow(
     val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val c = conv.c
-    Box {
+    val haptics = LocalHapticFeedback.current
+    var rowPx by remember { mutableStateOf(1f) }
+    val current by rememberUpdatedState(reorder)
+    val gestures = if (reorder == null) {
+        Modifier.combinedClickable(onClick = onClick, onLongClick = { menu = true })
+    } else {
+        // Hold to pick the chat up and drag it; hold and let go without moving to open the menu.
+        Modifier
+            .pointerInput(c.key) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        current?.onStart?.invoke()
+                    },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        current?.onDrag?.invoke(amount.y, rowPx)
+                    },
+                    onDragEnd = { if (current?.onEnd?.invoke(true) == true) menu = true },
+                    onDragCancel = { current?.onEnd?.invoke(false) },
+                )
+            }
+            .clickable(onClick = onClick)
+    }
+    Box(
+        Modifier
+            .onSizeChanged { rowPx = it.height.toFloat().coerceAtLeast(1f) }
+            .graphicsLayer { translationY = reorder?.offset ?: 0f }
+            .then(if (reorder?.dragging == true) Modifier.shadow(8.dp).background(p.surface) else Modifier),
+    ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 72.dp)
-                .combinedClickable(onClick = onClick, onLongClick = { menu = true })
+                .then(gestures)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

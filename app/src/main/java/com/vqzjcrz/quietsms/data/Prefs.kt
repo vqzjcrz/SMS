@@ -45,6 +45,15 @@ class Prefs(context: Context) {
         get() = set("favorites")
         set(v) = sp.edit().putStringSet("favorites", v).apply()
 
+    /** Your own order for pinned chats and favorites (conversation keys, top first). */
+    var pinnedOrder: List<String>
+        get() = str("pinned_order", "").split('\n').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("pinned_order", v.joinToString("\n")).apply()
+
+    var favoritesOrder: List<String>
+        get() = str("favorites_order", "").split('\n').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("favorites_order", v.joinToString("\n")).apply()
+
     var muted: Set<String>
         get() = set("muted")
         set(v) = sp.edit().putStringSet("muted", v).apply()

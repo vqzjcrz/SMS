@@ -86,7 +86,8 @@ object SmsStore {
                 primaryThreadId = primary.id,
                 date = newest.date,
                 snippet = rows.sortedByDescending { it.date }.firstOrNull { it.snippet.isNotBlank() }?.snippet ?: "",
-                unread = rows.any { !it.read },
+                // Count real unread messages; Android's per-thread read flag can go stale.
+                unread = rows.sumOf { unreadByThread[it.id] ?: 0 } > 0,
                 unreadCount = rows.sumOf { unreadByThread[it.id] ?: 0 },
                 messageCount = rows.sumOf { it.count },
                 pinned = key in pinned,
@@ -460,15 +461,34 @@ object SmsStore {
         context.contentResolver.update(uri, v, null, null)
     }
 
+    /** Marks every message in these threads read. Falls back to one-by-one updates if a bulk update is refused. */
     fun markRead(context: Context, threadIds: List<Long>) {
         if (threadIds.isEmpty()) return
+        val cr = context.contentResolver
         val sel = "thread_id IN (${threadIds.joinToString(",")}) AND (read = 0 OR seen = 0)"
         val v = ContentValues().apply { put("read", 1); put("seen", 1) }
-        try {
-            context.contentResolver.update(Telephony.Sms.CONTENT_URI, v, sel, null)
-            context.contentResolver.update(Telephony.Mms.CONTENT_URI, v, sel, null)
-        } catch (e: Exception) {
-            // ignore
+        for (base in listOf(Telephony.Sms.CONTENT_URI, Telephony.Mms.CONTENT_URI)) {
+            try {
+                cr.update(base, v, sel, null)
+            } catch (e: Exception) {
+                android.util.Log.w("QuietSMS", "bulk mark-read failed on $base", e)
+            }
+            // Anything still unread (bulk update refused or partially applied): update each row by id.
+            try {
+                val left = ArrayList<Long>()
+                cr.query(base, arrayOf("_id"), "thread_id IN (${threadIds.joinToString(",")}) AND read = 0", null, null)?.use { c ->
+                    while (c.moveToNext()) left += c.getLong(0)
+                }
+                for (id in left) {
+                    try {
+                        cr.update(ContentUris.withAppendedId(base, id), v, null, null)
+                    } catch (e: Exception) {
+                        android.util.Log.w("QuietSMS", "mark-read failed for $base/$id", e)
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("QuietSMS", "unread lookup failed on $base", e)
+            }
         }
     }
 

@@ -106,6 +106,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var blockedWords by mutableStateOf(prefs.blockedWords.sorted()); private set
     var allowedNumbers by mutableStateOf(prefs.allowedNumbers.sorted()); private set
     var blockedThisWeek by mutableStateOf(0); private set
+    var pinnedOrder by mutableStateOf(prefs.pinnedOrder); private set
+    var favoritesOrder by mutableStateOf(prefs.favoritesOrder); private set
     var messages by mutableStateOf<List<Message>>(emptyList()); private set
     var threadLoaded by mutableStateOf(false); private set
     var busy by mutableStateOf<String?>(null); private set
@@ -238,10 +240,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (openKey != key) return@launch
             messages = msgs
             threadLoaded = true
-            if (msgs.any { !it.read && !it.outgoing }) {
+            // Always mark the whole conversation read when it's on screen, not only
+            // when an unread message happens to be among the loaded ones.
+            val stillUnread = conversations.firstOrNull { it.c.key == key }?.c?.unread == true
+            if (stillUnread || msgs.any { !it.read && !it.outgoing }) {
                 withContext(Dispatchers.IO) { SmsStore.markRead(ctx, threads) }
-                Notifier.cancel(ctx, key)
             }
+            Notifier.cancel(ctx, key)
         }
     }
 
@@ -290,6 +295,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun togglePin(key: String) {
         prefs.pinned = if (key in prefs.pinned) prefs.pinned - key else prefs.pinned + key
         refresh()
+    }
+
+    /** Save a new order after a drag in the Pinned or Favorites section. */
+    fun saveOrder(favorites: Boolean, keys: List<String>) {
+        if (favorites) {
+            prefs.favoritesOrder = keys
+            favoritesOrder = keys
+        } else {
+            prefs.pinnedOrder = keys
+            pinnedOrder = keys
+        }
     }
 
     fun toggleFavorite(key: String) {
