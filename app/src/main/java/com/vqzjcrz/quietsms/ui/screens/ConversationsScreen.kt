@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
@@ -49,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,15 +71,24 @@ import com.vqzjcrz.quietsms.ui.Screen
 import com.vqzjcrz.quietsms.ui.theme.LocalPalette
 import com.vqzjcrz.quietsms.ui.theme.Manrope
 
-private enum class InboxFilter { ALL, UNREAD, GROUPS }
+private enum class InboxTab { PEOPLE, ALERTS }
 
 @Composable
 fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
     val p = LocalPalette.current
     var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(InboxFilter.ALL) }
+    var tab by rememberSaveable { mutableStateOf(InboxTab.PEOPLE) }
     var confirmDelete by remember { mutableStateOf<ConversationUi?>(null) }
-    val unreadCount = vm.conversations.count { it.c.unread }
+    val people = vm.conversations.filterNot { it.automated }
+        .sortedWith(
+            compareByDescending<ConversationUi> { it.c.pinned }
+                .thenByDescending { it.hasContact || it.c.isGroup }
+                .thenByDescending { it.c.date },
+        )
+    val alerts = vm.conversations.filter { it.automated }
+        .sortedWith(compareByDescending<ConversationUi> { it.c.pinned }.thenByDescending { it.c.date })
+    val peopleUnread = people.count { it.c.unread }
+    val alertsUnread = alerts.count { it.c.unread }
 
     Scaffold(
         containerColor = p.bg,
@@ -94,13 +105,7 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
             }
         },
     ) { padding ->
-        val list = vm.conversations.filter { c ->
-            when (filter) {
-                InboxFilter.ALL -> true
-                InboxFilter.UNREAD -> c.c.unread
-                InboxFilter.GROUPS -> c.c.isGroup
-            }
-        }.let { l ->
+        val list = (if (query.isBlank()) (if (tab == InboxTab.PEOPLE) people else alerts) else people + alerts).let { l ->
             if (query.isBlank()) l else {
                 val q = query.trim().lowercase()
                 l.filter { it.title.lowercase().contains(q) || it.c.snippet.lowercase().contains(q) || it.c.participants.any { p -> p.contains(q) } }
@@ -148,12 +153,11 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                 }
                 item("filters") {
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { FilterPill("All", filter == InboxFilter.ALL) { filter = InboxFilter.ALL } }
-                        item { FilterPill(if (unreadCount > 0) "Unread · $unreadCount" else "Unread", filter == InboxFilter.UNREAD) { filter = InboxFilter.UNREAD } }
-                        item { FilterPill("Groups", filter == InboxFilter.GROUPS) { filter = InboxFilter.GROUPS } }
+                        item { FilterPill(if (peopleUnread > 0) "People · $peopleUnread" else "People", tab == InboxTab.PEOPLE) { tab = InboxTab.PEOPLE } }
+                        item { FilterPill(if (alertsUnread > 0) "Alerts · $alertsUnread" else "Alerts", tab == InboxTab.ALERTS) { tab = InboxTab.ALERTS } }
                     }
                 }
-                if (query.isBlank()) {
+                if (query.isBlank() && tab == InboxTab.PEOPLE) {
                     item("spam-card") { SpamSummaryCard(vm) }
                     vm.selfSuggestion?.let { s ->
                         item("self") {
@@ -189,8 +193,7 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                         Text(
                             when {
                                 query.isNotBlank() -> "No matches"
-                                filter == InboxFilter.UNREAD -> "You're all caught up"
-                                filter == InboxFilter.GROUPS -> "No group chats yet"
+                                tab == InboxTab.ALERTS -> "Codes and alerts from short numbers and services show up here"
                                 else -> "No conversations yet"
                             },
                             color = p.sub, fontSize = 15.sp,
@@ -201,6 +204,7 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                 items(list, key = { it.c.key }) { conv ->
                     ConversationRow(
                         conv,
+                        onCopyCode = { vm.copyCode(it) },
                         onClick = { vm.push(Screen.Thread(conv.c.key, conv.c.participants)) },
                         onPin = { vm.togglePin(conv.c.key) },
                         onMute = { vm.toggleMute(conv.c.key) },
@@ -250,6 +254,7 @@ private fun SpamSummaryCard(vm: AppViewModel) {
 @Composable
 private fun ConversationRow(
     conv: ConversationUi,
+    onCopyCode: (String) -> Unit,
     onClick: () -> Unit,
     onPin: () -> Unit,
     onMute: () -> Unit,
@@ -301,6 +306,18 @@ private fun ConversationRow(
                         }
                     }
                     if (c.pinned) Icon(Icons.Filled.PushPin, contentDescription = "Pinned", tint = p.sub, modifier = Modifier.padding(start = 8.dp).size(16.dp))
+                }
+                conv.otp?.let { code ->
+                    Row(
+                        Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(p.chip)
+                            .clickable(role = Role.Button, onClickLabel = "Copy code $code") { onCopyCode(code) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = p.chipText, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Copy $code", color = p.chipText, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
+                    }
                 }
             }
         }

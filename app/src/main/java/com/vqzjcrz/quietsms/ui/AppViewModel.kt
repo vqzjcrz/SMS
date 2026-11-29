@@ -17,6 +17,8 @@ import androidx.lifecycle.viewModelScope
 import com.vqzjcrz.quietsms.backup.Backup
 import com.vqzjcrz.quietsms.backup.ThreadRepair
 import com.vqzjcrz.quietsms.core.AddressCanon
+import com.vqzjcrz.quietsms.core.Addresses
+import com.vqzjcrz.quietsms.core.Otp
 import com.vqzjcrz.quietsms.core.Bg
 import com.vqzjcrz.quietsms.data.Contacts
 import com.vqzjcrz.quietsms.data.Conversation
@@ -57,7 +59,17 @@ sealed interface Screen {
     data object Settings : Screen
 }
 
-data class ConversationUi(val c: Conversation, val title: String, val photo: String?)
+data class ConversationUi(
+    val c: Conversation,
+    val title: String,
+    val photo: String?,
+    /** At least one participant is in your contacts. */
+    val hasContact: Boolean,
+    /** A service sender (short code, named sender, toll-free) rather than a person: goes to the Alerts tab. */
+    val automated: Boolean,
+    /** One-time code found in the latest message, for one-tap copy. */
+    val otp: String?,
+)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx: Application get() = getApplication()
@@ -157,9 +169,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadConversations(): Pair<List<ConversationUi>, String?> {
         val index = SmsStore.loadIndex(ctx)
         val list = index.conversations.map { c ->
-            val names = c.participants.map { Contacts.lookup(ctx, it)?.name ?: norm.display(it) }
-            val photo = if (c.participants.size == 1) Contacts.lookup(ctx, c.participants[0])?.photoUri else null
-            ConversationUi(c, names.joinToString(", "), photo)
+            val contacts = c.participants.map { Contacts.lookup(ctx, it) }
+            val names = c.participants.mapIndexed { i, n -> contacts[i]?.name ?: norm.display(n) }
+            val photo = if (c.participants.size == 1) contacts[0]?.photoUri else null
+            val hasContact = contacts.any { it != null }
+            val automated = !c.isGroup && !hasContact && Addresses.isAutomatedSender(c.participants[0])
+            ConversationUi(c, names.joinToString(", "), photo, hasContact, automated, if (automated) Otp.find(c.snippet) else null)
         }
         var suggestion: String? = null
         if (index.selves.isEmpty()) {
@@ -180,6 +195,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- thread
 
     fun conversationFor(key: String): ConversationUi? = conversations.firstOrNull { it.c.key == key }
+
+    fun copyCode(code: String) {
+        val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("code", code))
+        if (android.os.Build.VERSION.SDK_INT < 33) toast("Copied $code")
+    }
 
     fun isKnown(number: String): Boolean = Contacts.lookup(ctx, number) != null
 

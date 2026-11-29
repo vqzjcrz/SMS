@@ -43,6 +43,19 @@ object Addresses {
         return s.isNotEmpty() && !isEmail(s) && !isPhoneLike(s)
     }
 
+    private val TOLL_FREE = setOf("800", "833", "844", "855", "866", "877", "888")
+
+    /** US/Canada toll-free numbers, which banks and services use for alerts. */
+    fun isTollFree(a: String): Boolean {
+        val s = stripMmsType(a)
+        if (!isPhoneLike(s)) return false
+        val n = normalize(s)
+        return n.length == 12 && n.startsWith("+1") && n.substring(2, 5) in TOLL_FREE
+    }
+
+    /** Senders that are services rather than people: short codes, named senders, toll-free numbers. */
+    fun isAutomatedSender(a: String): Boolean = isShortCode(a) || isAlphanumericSender(a) || isTollFree(a)
+
     /**
      * Pure-JVM normalization. [countryCode] is the calling code of the home
      * network ("1" for US/Canada). The Android layer prefers

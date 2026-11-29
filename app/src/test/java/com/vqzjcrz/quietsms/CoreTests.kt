@@ -2,6 +2,7 @@ package com.vqzjcrz.quietsms
 
 import com.vqzjcrz.quietsms.core.AddressCanon
 import com.vqzjcrz.quietsms.core.Addresses
+import com.vqzjcrz.quietsms.core.Otp
 import com.vqzjcrz.quietsms.mms.pdu.Mms
 import com.vqzjcrz.quietsms.mms.pdu.PduComposer
 import com.vqzjcrz.quietsms.mms.pdu.PduParser
@@ -223,5 +224,27 @@ class PduTests {
         assertEquals("ü".repeat(40), pdu.subject)
         assertEquals(300_000, pdu.parts.single().data.size)
         assertEquals("video/mp4", pdu.parts.single().contentType)
+    }
+}
+
+class InboxSortingTests {
+    @Test fun automatedSenders() {
+        assertTrue(Addresses.isAutomatedSender("72975"))
+        assertTrue(Addresses.isAutomatedSender("CHASE"))
+        assertTrue(Addresses.isAutomatedSender("+18885550123"))
+        assertTrue(Addresses.isAutomatedSender("1 (833) 555-0123"))
+        assertFalse(Addresses.isAutomatedSender("+15125550148"))
+        assertFalse(Addresses.isAutomatedSender("friend@example.com"))
+    }
+
+    @Test fun findsCodes() {
+        assertEquals("482913", Otp.find("Your Chase verification code is 482913. Don't share it."))
+        assertEquals("553201", Otp.find("G-553201 is your Google verification code."))
+        assertEquals("8812", Otp.find("8812 is your Uber code"))
+        assertEquals("190455", Otp.find("Amazon: Your one-time passcode: 190455"))
+        assertEquals("3341", Otp.find("Use code 3341 to sign in"))
+        assertEquals(null, Otp.find("Your package will arrive by 8pm on 12/3"))
+        assertEquals(null, Otp.find("Your appointment is at 1030 on Main St"))
+        assertEquals(null, Otp.find("Pay $4200 now"))
     }
 }
