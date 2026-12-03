@@ -114,6 +114,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val events = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     private var openKey: String? = null
+    /** True only while the app is actually on screen (between onStart and onStop). */
+    @Volatile private var visible = false
     private var refreshJob: Job? = null
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = refresh()
@@ -229,6 +231,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onAppVisible(visible: Boolean) {
+        this.visible = visible
         ActiveConversation.key = if (visible) openKey else null
         if (visible) checkDefault()
     }
@@ -240,13 +243,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (openKey != key) return@launch
             messages = msgs
             threadLoaded = true
+            // The chat stays "open" while the app sits in the background, and new messages
+            // still trigger a reload. Only mark read / clear the notification when the chat
+            // is really on screen, otherwise a fresh notification vanishes right after it
+            // pops up. onAppVisible(true) refreshes, which lands back here once it's seen.
+            if (!visible) return@launch
             // Always mark the whole conversation read when it's on screen, not only
             // when an unread message happens to be among the loaded ones.
             val stillUnread = conversations.firstOrNull { it.c.key == key }?.c?.unread == true
             if (stillUnread || msgs.any { !it.read && !it.outgoing }) {
                 withContext(Dispatchers.IO) { SmsStore.markRead(ctx, threads) }
             }
-            Notifier.cancel(ctx, key)
+            if (visible && openKey == key) Notifier.cancel(ctx, key)
         }
     }
 
