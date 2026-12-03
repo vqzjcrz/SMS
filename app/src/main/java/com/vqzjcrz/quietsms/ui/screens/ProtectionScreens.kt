@@ -191,7 +191,7 @@ private fun LevelRow(l: Level, selected: Boolean, divider: Boolean, onClick: () 
 }
 
 @Composable
-private fun CaughtRow(vm: AppViewModel, s: SpamItem, divider: Boolean) {
+internal fun CaughtRow(vm: AppViewModel, s: SpamItem, divider: Boolean) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     var expanded by remember { mutableStateOf(false) }

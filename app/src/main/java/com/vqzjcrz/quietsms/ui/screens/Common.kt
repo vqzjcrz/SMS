@@ -279,7 +279,7 @@ fun UnderlineTabs(tabs: List<Pair<String, Int>>, selected: Int, onSelect: (Int) 
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, style = Ty.button.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) p.accentText else p.sub)
+                        Text(label, style = Ty.button.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) p.accentText else p.sub, maxLines = 1, softWrap = false)
                         if (count > 0) {
                             Spacer(Modifier.width(8.dp))
                             Box(

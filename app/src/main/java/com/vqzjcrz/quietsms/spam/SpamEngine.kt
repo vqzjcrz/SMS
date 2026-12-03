@@ -43,8 +43,12 @@ object SpamEngine {
         "Job scam" to "((remote|part.?time|online|work from home|flexible) (job|position|work|opportunit|role).{0,120}(\\$\\s?\\d|per (day|hour)|daily|salary|recruit))|((hiring|recruiter|hr).{0,60}(whatsapp|telegram))",
         "Bank phishing" to "(account|card|apple id|icloud|paypal|zelle|venmo|cash ?app|amazon|netflix|bank).{0,60}(suspended|locked|restricted|disabled|unusual|unauthori[sz]ed|verify|on hold|limited|deactivat)",
         "Loan offer" to "(pre-?approved|loan offer|debt relief|credit repair|cash advance|lower your (rate|payment)|consolidat.{0,10}debt)",
+        "Stock tip" to "(stock (tip|alert|pick)s?|top (stock )?picks?\\b|buying opportunit|penny stocks?|hot stocks?|(stocks?|shares|ticker|nasdaq|nyse|otc).{0,100}(surge|soar|rally|breakout|undervalued|skyrocket|explod|near (its|their) lows|bottom))",
+        // Unsolicited "Reply YES ... STOP to opt out" marketing. Skips real confirmations
+        // (appointments, reservations, orders) that use the same wording.
+        "Marketing from stranger" to "^(?!.*(confirm|appointment|appt|reservation|schedul|order|delivery|prescription|rx\\b)).*\\b(reply|text|respond)( with)? [\"'“]?(yes|y|info|interested|go)[\"'”]?\\b.{0,120}\\bstop\\b",
         "Crypto scam" to "(bitcoin|btc|crypto|usdt|ethereum|forex).{0,80}(invest|profit|return|earn|trading|opportunit)",
-    ).map { (label, p) -> label to Regex(p, RegexOption.IGNORE_CASE) }
+    ).map { (label, p) -> label to Regex(p, setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)) }
 
     val LINK = Regex(
         "(?i)(https?://|www\\.|\\b[a-z0-9-]{2,}\\.(com|net|org|info|top|xyz|io|co|us|me|ly|link|click|app|site|online|shop|live|vip|cc|tk|biz|icu|cfd|sbs|lol|buzz)(/|\\b))",

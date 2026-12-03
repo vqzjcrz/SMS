@@ -98,6 +98,15 @@ class SpamTests {
         }
     }
 
+    @Test fun stockTipsAndReplyYesMarketingBlocked() {
+        val iveda = "Iveda: A buying opportunity may be emerging as stocks approach bottom levels. Our top pick trades near its lows. Reply YES for it or STOP to opt out."
+        assertEquals("Stock tip", SpamEngine.evaluate(msg("+12623266634", iveda), std).reason)
+        assertTrue(SpamEngine.evaluate(msg("+12125550199", "Big savings this weekend only! Reply YES to get your coupon or STOP to opt out"), std).blocked)
+        // Real confirmations with the same wording still arrive.
+        assertFalse(SpamEngine.evaluate(msg("+12125550199", "Your appointment is Tue 3pm. Reply Y to confirm or STOP to opt out"), std).blocked)
+        assertFalse(SpamEngine.evaluate(msg("+12125550199", "Can you text me yes or no before you stop by?"), std).blocked)
+    }
+
     @Test fun normalTextsFromStrangersGetThrough() {
         assertFalse(SpamEngine.evaluate(msg("+12125550199", "Hey it's Jake from the gym, here's my number"), std).blocked)
         assertFalse(SpamEngine.evaluate(msg("+12125550199", "Your table for 4 is ready"), std).blocked)

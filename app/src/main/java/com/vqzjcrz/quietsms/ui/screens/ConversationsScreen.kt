@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -85,7 +86,11 @@ import com.vqzjcrz.quietsms.ui.theme.Ty
 fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
     val p = LocalPalette.current
     var query by remember { mutableStateOf("") }
-    var tab by rememberSaveable { mutableStateOf(0) } // 0 = People, 1 = Unread, 2 = Alerts
+    var tab by rememberSaveable { mutableStateOf(0) } // 0 = People, 1 = Unread, 2 = Alerts, 3 = Blocked
+    var confirmDeleteSpam by remember { mutableStateOf(false) }
+    val showBlocked = query.isBlank() && tab == 3
+    // Opening the Blocked tab loads caught texts and clears the badge; new catches reload it.
+    LaunchedEffect(showBlocked, vm.spamUnseen) { if (showBlocked) vm.loadSpam() }
     var confirmDelete by remember { mutableStateOf<ConversationUi?>(null) }
     // People: pinned, then favorites, then contacts and groups, then everyone else.
     val peopleAll = vm.conversations.filterNot { it.automated }
@@ -128,7 +133,7 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
             }
         },
     ) { padding ->
-        val list = (if (query.isBlank()) (when (tab) { 0 -> people; 1 -> unread; else -> alerts }) else people + alerts).let { l ->
+        val list = (if (query.isBlank()) (when (tab) { 0 -> people; 1 -> unread; 2 -> alerts; else -> emptyList() }) else people + alerts).let { l ->
             if (query.isBlank()) l else {
                 val q = query.trim().lowercase()
                 l.filter { c -> c.title.lowercase().contains(q) || c.c.snippet.lowercase().contains(q) || c.c.participants.any { it.contains(q) } }
@@ -160,7 +165,7 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                 }
                 item("tabs") {
                     Spacer(Modifier.height(8.dp))
-                    UnderlineTabs(listOf("People" to peopleUnread, "Unread" to unread.size, "Alerts" to alertsUnread), tab) { tab = it }
+                    UnderlineTabs(listOf("People" to peopleUnread, "Unread" to unread.size, "Alerts" to alertsUnread, "Blocked" to vm.spamUnseen), tab) { tab = it }
                     Spacer(Modifier.height(4.dp))
                 }
                 if (query.isBlank() && tab == 0) {
@@ -194,6 +199,35 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                     item("loading") {
                         Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(Modifier.size(28.dp), color = p.accent, strokeWidth = 2.5.dp)
+                        }
+                    }
+                } else if (showBlocked) {
+                    item("blocked-info") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (vm.retentionDays > 0) "Texts caught by spam protection. Deleted after ${vm.retentionDays} days."
+                                else "Texts caught by spam protection. Kept until you delete them.",
+                                style = Ty.bodySmall, color = p.sub, modifier = Modifier.weight(1f),
+                            )
+                            if (vm.spamItems.isNotEmpty()) QTextButton("Delete all", { confirmDeleteSpam = true }, color = p.sub)
+                        }
+                    }
+                    if (vm.spamItems.isEmpty()) {
+                        item("blocked-empty") {
+                            Text(
+                                "Nothing blocked yet. Spam that gets caught shows up here so you can check it or move it back.",
+                                style = Ty.bodySmall, color = p.sub,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+                            )
+                        }
+                    } else {
+                        item("blocked-list") {
+                            QCard {
+                                vm.spamItems.forEachIndexed { i, s -> CaughtRow(vm, s, divider = i < vm.spamItems.lastIndex) }
+                            }
                         }
                     }
                 } else if (list.isEmpty()) {
@@ -248,6 +282,16 @@ fun ConversationsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
             }
             vm.busy?.let { BusyOverlay(it) }
         }
+    }
+
+    if (confirmDeleteSpam) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteSpam = false },
+            title = { Text("Delete all blocked texts?") },
+            text = { Text("${vm.spamItems.size} caught texts will be permanently deleted.") },
+            confirmButton = { TextButton(onClick = { confirmDeleteSpam = false; vm.deleteAllSpam() }) { Text("Delete all") } },
+            dismissButton = { TextButton(onClick = { confirmDeleteSpam = false }) { Text("Cancel") } },
+        )
     }
 
     confirmDelete?.let { c ->
