@@ -73,6 +73,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -146,6 +147,9 @@ fun ThreadScreen(vm: AppViewModel, screen: Screen.Thread, snackbar: SnackbarHost
     var text by rememberSaveable(key) { mutableStateOf(screen.draft.ifEmpty { vm.draft(key) }) }
     val attachments = remember(key) { mutableStateListOf<Uri>().apply { addAll(screen.attachments) } }
     var sending by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    // Set when I tap send, so the next new message (mine) always scrolls into view.
+    var followNext by remember { mutableStateOf(false) }
     var viewer by remember { mutableStateOf<Attachment?>(null) }
     var menu by remember { mutableStateOf(false) }
     var showPeople by remember { mutableStateOf(false) }
@@ -240,6 +244,7 @@ fun ThreadScreen(vm: AppViewModel, screen: Screen.Thread, snackbar: SnackbarHost
                 onAttachFile = { pickFiles.launch(arrayOf("*/*")) },
                 onSend = {
                     sending = true
+                    followNext = true
                     vm.send(participants, text, attachments.toList()) { ok ->
                         if (ok) {
                             text = ""
@@ -253,8 +258,24 @@ fun ThreadScreen(vm: AppViewModel, screen: Screen.Thread, snackbar: SnackbarHost
         },
     ) { padding ->
         val rows = remember(vm.messages, isGroup) { buildRows(vm, vm.messages, isGroup) }
-        val listState = rememberLazyListState()
-        LaunchedEffect(rows.size) { if (rows.isNotEmpty()) listState.animateScrollToItem(0) }
+        // Follow the newest message. Keyed on the newest row, not the count, and done with
+        // requestScrollToItem: a plain scroll here runs before the list has measured the new
+        // row, sees "already at the bottom" and does nothing, then the list keeps the old
+        // bottom message anchored and the new one ends up hidden under the composer.
+        val newest = rows.lastOrNull()
+        LaunchedEffect(newest?.id) {
+            if (newest == null) return@LaunchedEffect
+            val mine = (newest as? Row2.Bubble)?.m?.outgoing == true
+            val nearBottom = listState.firstVisibleItemIndex <= 2
+            if (mine || followNext || nearBottom) {
+                if (mine) followNext = false
+                listState.requestScrollToItem(0)
+                withFrameNanos { }
+                if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
+                    listState.animateScrollToItem(0)
+                }
+            }
+        }
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (!vm.threadLoaded && conv != null) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = p.accent, strokeWidth = 2.5.dp)
