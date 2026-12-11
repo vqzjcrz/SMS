@@ -14,6 +14,7 @@ import com.vqzjcrz.quietsms.data.Prefs
 import com.vqzjcrz.quietsms.data.SelfNumbers
 import com.vqzjcrz.quietsms.data.QuietDb
 import com.vqzjcrz.quietsms.data.SmsStore
+import com.vqzjcrz.quietsms.mms.MediaProfile
 import com.vqzjcrz.quietsms.mms.MmsFileProvider
 import com.vqzjcrz.quietsms.mms.pdu.Mms
 import com.vqzjcrz.quietsms.mms.pdu.PduParser
@@ -70,6 +71,7 @@ object Incoming {
     private const val TAG = "SiftIncoming"
     const val EXTRA_MMS_ID = "mms_id"
     const val EXTRA_SUB = "sub_id"
+    const val EXTRA_HQ = "hq_media"
 
     fun subIdFrom(intent: Intent): Int =
         intent.getIntExtra("android.telephony.extra.SUBSCRIPTION_INDEX", intent.getIntExtra("subscription", -1))
@@ -136,19 +138,22 @@ object Incoming {
         }
     }
 
-    fun download(context: Context, mmsId: Long, location: String, subId: Int) {
+    fun download(context: Context, mmsId: Long, location: String, subId: Int, hq: Boolean = Prefs(context).hqMedia) {
         val db = QuietDb.get(context)
         val file = File(MmsFileProvider.dir(context), "dl_$mmsId.pdu")
         file.delete()
         val pi = PendingIntent.getBroadcast(
             context, Bg.nextRequestCode(),
             Intent(context, MmsDownloadedReceiver::class.java)
-                .putExtra(EXTRA_MMS_ID, mmsId).putExtra(Sender.EXTRA_FILE, file.absolutePath).putExtra(EXTRA_SUB, subId),
+                .putExtra(EXTRA_MMS_ID, mmsId).putExtra(Sender.EXTRA_FILE, file.absolutePath).putExtra(EXTRA_SUB, subId)
+                .putExtra(EXTRA_HQ, hq),
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         db.setDownloadState(mmsId, QuietDb.DL_DOWNLOADING, incrementAttempts = true)
         try {
-            Sender.smsManager(context, subId).downloadMultimediaMessage(context, location, MmsFileProvider.uriFor(context, file), null, pi)
+            Sender.smsManager(context, subId).downloadMultimediaMessage(
+                context, location, MmsFileProvider.uriFor(context, file), if (hq) MediaProfile.overrides() else null, pi,
+            )
         } catch (e: Exception) {
             Log.w(TAG, "download failed to start", e)
             db.setDownloadState(mmsId, QuietDb.DL_FAILED)
@@ -180,6 +185,12 @@ object Incoming {
         if (bytes == null || pdu == null || pdu.messageType != Mms.TYPE_RETRIEVE_CONF ||
             (pdu.retrieveStatus != 0 && pdu.retrieveStatus != Mms.RETRIEVE_OK)
         ) {
+            if (intent.getBooleanExtra(EXTRA_HQ, false) && pending != null) {
+                // The carrier didn't like the high-quality profile; fetch it the normal way.
+                Log.w(TAG, "HQ fetch failed (result $resultCode), retrying with carrier defaults")
+                download(context, mmsId, pending.contentLocation, pending.subId, hq = false)
+                return
+            }
             db.setDownloadState(mmsId, QuietDb.DL_FAILED)
             if (pending != null) Notifier.downloadFailed(context, pending.from)
             return

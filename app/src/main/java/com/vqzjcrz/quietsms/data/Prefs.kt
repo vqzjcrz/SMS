@@ -62,6 +62,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("auto_mms", true)
         set(v) = sp.edit().putBoolean("auto_mms", v).apply()
 
+    /** Ask the carrier for full-size MMS media (see mms/MediaProfile.kt). */
+    var hqMedia: Boolean
+        get() = sp.getBoolean("hq_media", false)
+        set(v) = sp.edit().putBoolean("hq_media", v).apply()
+
     var deliveryReports: Boolean
         get() = sp.getBoolean("delivery_reports", false)
         set(v) = sp.edit().putBoolean("delivery_reports", v).apply()

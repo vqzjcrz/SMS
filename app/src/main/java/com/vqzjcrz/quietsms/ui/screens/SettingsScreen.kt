@@ -55,6 +55,7 @@ fun SettingsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
     val ctx = LocalContext.current
     val prefs = vm.prefs
     var autoMms by remember { mutableStateOf(prefs.autoDownloadMms) }
+    var hqMedia by remember { mutableStateOf(prefs.hqMedia) }
     var delivery by remember { mutableStateOf(prefs.deliveryReports) }
     var longMms by remember { mutableStateOf(prefs.longTextAsMmsSegments > 0) }
     var addNumber by remember { mutableStateOf(false) }
@@ -89,6 +90,11 @@ fun SettingsScreen(vm: AppViewModel, snackbar: SnackbarHostState) {
                 item {
                     QCard {
                         ToggleRow("Auto-download MMS", "Fetch pictures and group texts as soon as they arrive", autoMms) { autoMms = it; prefs.autoDownloadMms = it }
+                        ToggleRow(
+                            "High-quality media (experimental)",
+                            "Ask your carrier for full-size pictures and video instead of shrunken 3GP. Falls back automatically if your carrier refuses",
+                            hqMedia,
+                        ) { hqMedia = it; prefs.hqMedia = it }
                         ToggleRow("Delivery reports", "Show when a text reaches the other phone", delivery) { delivery = it; prefs.deliveryReports = it }
                         ToggleRow("Send long texts as MMS", "Texts longer than 3 SMS go out as one message", longMms) {
                             longMms = it; prefs.longTextAsMmsSegments = if (it) 3 else 0
